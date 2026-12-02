@@ -1,0 +1,131 @@
+{
+  "total": 2,
+  "results_url": "https://www.vollna.com/dashboard/filter/1",
+  "filter": {
+    "id": 1,
+    "name": "Node / React",
+    "url": "https://www.vollna.com/dashboard/filter/1"
+  },
+  "projects": [
+    {
+      "url": "https://www.vollna.com/go?module=webhook&uid=1&tid=1&pid=1000&url=https%253A%2F%2Fwww.upwork.com%2Fjobs%2F%257E01sample0000000001",
+      "title": "Build a Next.js dashboard with Stripe subscriptions",
+      "description": "We are a small SaaS startup looking for an experienced full-stack developer to build an admin dashboard in Next.js 14 (App Router) with a PostgreSQL backend via Prisma.\n\nScope:\n- Auth with email + Google (NextAuth)\n- Stripe subscriptions (3 plans, webhooks, customer portal)\n- Usage charts per customer\n- Role-based access (admin / member)\n\nDeliverables: deployed app on Vercel, README, and handover call. Timeline about 4-6 weeks.",
+      "skills": "Next.js, React, TypeScript, PostgreSQL, Prisma, Stripe",
+      "budget_type": "fixed",
+      "budget": "$3,000",
+      "budget_raw": {
+        "type": "fixed",
+        "fixedAmount": 3000,
+        "hourlyMin": null,
+        "hourlyMax": null
+      },
+      "site": "Upwork.com",
+      "published": "2026-12-02T07:40:00+00:00",
+      "duration": "1 to 3 months",
+      "engagement": "Less than 30 hrs/week",
+      "experience_level": "Expert",
+      "job_type": "fixed",
+      "categories": [
+        "Web Development"
+      ],
+      "questions": [
+        "Share a SaaS dashboard you built."
+      ],
+      "connects_price": 16,
+      "client_details": {
+        "rank": "enterprise",
+        "payment_method_verified": true,
+        "phone_verified": true,
+        "total_spent": 48210,
+        "total_hires": 37,
+        "hire_rate": 0.82,
+        "jobs_posted": 45,
+        "jobs_open": 2,
+        "avg_hourly_rate_paid": 41.5,
+        "total_hours_paid": 900,
+        "rating": 4.9,
+        "reviews": 31,
+        "registered_at": "2019-04-11",
+        "country": {
+          "name": "United States",
+          "iso_code2": "US"
+        },
+        "city": "Austin",
+        "industry": "Tech & IT",
+        "company_size": "2-9"
+      },
+      "client_work_history": [
+        {
+          "job_info": {
+            "uid": null,
+            "title": "React Native app bug fixes",
+            "type": "HOURLY",
+            "url": null
+          },
+          "status": "CLOSED",
+          "total_hours": 120,
+          "total_charge": 5400,
+          "contractor_name": "Sample A.",
+          "rate": {
+            "amount": 45
+          },
+          "feedback": {
+            "score": 5,
+            "comment": ""
+          },
+          "feedback_to_client": {
+            "score": 5,
+            "comment": "Great client"
+          }
+        },
+        {
+          "job_info": {
+            "uid": null,
+            "title": "Postgres performance tuning",
+            "type": "FIXED",
+            "url": null
+          },
+          "status": "CLOSED",
+          "total_hours": 0,
+          "total_charge": 1200,
+          "contractor_name": "Sample B.",
+          "feedback_to_client": {
+            "score": 4.8,
+            "comment": ""
+          }
+        }
+      ],
+      "preferred_qualifications": {
+        "min_job_success_score": 90
+      }
+    },
+    {
+      "url": "https://www.vollna.com/go?module=webhook&uid=1&tid=1&pid=1001&url=https%253A%2F%2Fwww.upwork.com%2Fjobs%2F%257E01sample0000000002",
+      "title": "Need logo and brand colors for bakery",
+      "description": "Looking for a designer to make a cute logo for my home bakery. Contact me on telegram for details, I will pay after you send 3 free samples.",
+      "skills": "Logo Design, Branding",
+      "budget_type": "fixed",
+      "budget": "$15",
+      "budget_raw": {
+        "type": "fixed",
+        "fixedAmount": 15
+      },
+      "site": "Upwork.com",
+      "published": "2026-12-02T07:55:00+00:00",
+      "experience_level": "Entry level",
+      "client_details": {
+        "payment_method_verified": false,
+        "total_spent": 0,
+        "total_hires": 0,
+        "hire_rate": 0,
+        "jobs_posted": 1,
+        "registered_at": "2026-11-30",
+        "country": {
+          "name": "Unknown",
+          "iso_code2": null
+        }
+      }
+    }
+  ]
+}

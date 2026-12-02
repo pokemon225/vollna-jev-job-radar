@@ -1,0 +1,81 @@
+# Vollna → Jev → Jobs board
+
+This service receives new Upwork jobs from a **Vollna** webhook. It analyzes each job with **TypeSafe AI's Jev** model and publishes the jobs on a small website.
+
+```
+Vollna ──POST /webhook/vollna──▶ store in SQLite (dedup by Upwork URL) ──▶ reply 200 right away
+                                         │
+                                         ▼ (background queue, retries)
+                                  Jev  POST api.typesafe.ai/v1/systemone
+                                         │
+                                         ▼
+                           Website  /  ·  /jobs/:id  ·  /api/jobs
+```
+
+## What Jev answers for each job
+
+All questions are sent in one System One call. The code is in `src/jev.ts`.
+
+| Key | Type | Meaning |
+|---|---|---|
+| `is_software` | noul | Probability that this is a software job. The board hides jobs below `SOFTWARE_THRESHOLD`. |
+| `category` | choice | One of: frontend, full-stack, mobile, AI/ML, data, DevOps, automation, CMS, blockchain, desktop, QA, other, not software |
+| `complexity` | score | Project size, from trivial to very large |
+| `clarity` | score | How well the job description defines the work |
+| `client_quality` | score | Based on payment verification, spend, hire rate, reviews and recent hires |
+| `budget_fit` | score | Whether the budget matches the scope |
+| `red_flags` | noul | Probability of scam signals, such as asking to move off-platform or unpaid test work |
+
+To change what is analyzed, edit `QUESTIONS` in `src/jev.ts`.
+
+## Setup
+
+Requires Node 22 or later.
+
+```bash
+npm install
+cp .env.example .env    # then fill in TYPESAFE_API_KEY and WEBHOOK_TOKEN
+npm run dev             # http://localhost:3077 (PORT in .env)
+npm run send-sample     # posts scripts/sample-payload.json like Vollna would
+```
+
+The project uses Node's built-in `node:sqlite`. The npm scripts pass `--experimental-sqlite`, which Node versions before 22.13 need.
+
+## Connecting Vollna
+
+1. Deploy the service, or expose it locally (for example with `cloudflared tunnel --url http://localhost:3077` or `ngrok http 3077`).
+2. In Vollna go to **Dashboard → Notifications → Add notification → Webhook**.
+3. For **URL**, enter `https://<your-host>/webhook/vollna`.
+4. For **Authentication**, choose **Bearer token** and paste the `WEBHOOK_TOKEN` value from `.env`.
+5. Choose your filters, save, then click **Send test**.
+
+Vollna sends one POST per alert, with every new job in `projects[]`. Its `url` field is a vollna.com tracking redirect. The service extracts the real `upwork.com/jobs/~…` URL from it and uses that URL to detect duplicate jobs.
+
+## Endpoints
+
+| Method | Path | |
+|---|---|---|
+| POST | `/webhook/vollna` | Vollna webhook. Requires `Authorization: Bearer <WEBHOOK_TOKEN>`. |
+| GET | `/` | Jobs board. Query params: `q`, `category`, `minClient`, `all=1` (include non-software jobs), `page`. |
+| GET | `/jobs/:id` | Job detail: description, skills, screening questions, client details, recent hires, analysis. |
+| GET | `/api/jobs`, `/api/jobs/:id` | JSON API (same filters, plus `limit` and `offset`). |
+| POST | `/api/jobs/:id/reanalyze` | Re-runs the Jev analysis. Uses the same Bearer token. |
+| GET | `/events` | Server-Sent Events stream: `event: job` with `{"type":"new"|"analyzed"|"failed","id":N}`. |
+| GET | `/fragments/list` | The list HTML only (same query params as `/`), used by the live refresh. |
+| GET | `/health` | Health check and queue size. |
+
+## Live updates
+
+Open pages update without a reload. The list page subscribes to `/events`:
+- When a job arrives or finishes analysis, the page re-fetches the list with your current filters and highlights new jobs.
+- On page 2 and later, a "New jobs arrived" button appears instead.
+- If the tab is in the background, its title shows how many new jobs arrived, e.g. `(3)`.
+- The **Live** dot in the header is green when the page is connected.
+- An open job page reloads when that job's analysis finishes.
+
+If you put the app behind nginx, turn off buffering for `/events` (`proxy_buffering off;`). The app also sends `X-Accel-Buffering: no`.
+
+## Notes
+
+- Jobs are saved before they are analyzed. Jobs still waiting for analysis are re-queued when the service restarts. Jev errors 429, 529 and 5xx are retried with backoff, up to 5 attempts.
+- Vollna does not sign its webhooks. The Bearer token is the only authentication, so serve the endpoint over HTTPS.

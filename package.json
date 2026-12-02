@@ -1,0 +1,25 @@
+{
+  "name": "vollna-webhook",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Receive Upwork jobs from Vollna webhooks, analyze them with TypeSafe Jev, and publish them on a jobs board.",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "node --experimental-sqlite --no-warnings=ExperimentalWarning --import tsx --watch src/index.ts",
+    "build": "tsc",
+    "start": "node --experimental-sqlite --no-warnings=ExperimentalWarning dist/index.js",
+    "typecheck": "tsc --noEmit",
+    "send-sample": "node scripts/send-sample.mjs"
+  },
+  "dependencies": {
+    "fastify": "^5.12.8"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
+  }
+}

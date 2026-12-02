@@ -1,0 +1,159 @@
+// Built-in SQLite (Node >= 22.5; needs --experimental-sqlite before Node 22.13).
+import { DatabaseSync } from "node:sqlite";
+import { mkdirSync } from "node:fs";
+import { dirname } from "node:path";
+import { config } from "./config.js";
+import type { VollnaProject } from "./vollna.js";
+import { canonicalJobUrl, parseSkills } from "./vollna.js";
+import type { JobAnalysis } from "./jev.js";
+
+mkdirSync(dirname(config.dbPath), { recursive: true });
+export const db = new DatabaseSync(config.dbPath);
+db.exec("PRAGMA journal_mode = WAL");
+
+db.exec(`
+CREATE TABLE IF NOT EXISTS jobs (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  url           TEXT NOT NULL UNIQUE,          -- canonical Upwork URL (dedup key)
+  tracking_url  TEXT,                          -- Vollna redirect URL as received
+  title         TEXT NOT NULL,
+  description   TEXT,
+  skills        TEXT NOT NULL DEFAULT '[]',   -- JSON array
+  budget_type   TEXT,
+  budget        TEXT,
+  experience    TEXT,
+  duration      TEXT,
+  client        TEXT,                          -- JSON client_details
+  filter_name   TEXT,
+  published     TEXT,
+  received_at   TEXT NOT NULL DEFAULT (datetime('now')),
+  raw           TEXT NOT NULL,                 -- full Vollna project JSON
+  status        TEXT NOT NULL DEFAULT 'pending', -- pending | analyzed | failed
+  attempts      INTEGER NOT NULL DEFAULT 0,
+  error         TEXT,
+  analysis      TEXT,                          -- JSON JobAnalysis
+  analyzed_at   TEXT,
+  is_software   REAL,
+  category      TEXT,
+  client_score  REAL
+);
+CREATE INDEX IF NOT EXISTS jobs_status ON jobs(status);
+CREATE INDEX IF NOT EXISTS jobs_received ON jobs(received_at DESC);
+`);
+
+export interface JobRow {
+  id: number;
+  url: string;
+  tracking_url: string | null;
+  title: string;
+  description: string | null;
+  skills: string;
+  budget_type: string | null;
+  budget: string | null;
+  experience: string | null;
+  duration: string | null;
+  client: string | null;
+  filter_name: string | null;
+  published: string | null;
+  received_at: string;
+  raw: string;
+  status: "pending" | "analyzed" | "failed";
+  attempts: number;
+  error: string | null;
+  analysis: string | null;
+  analyzed_at: string | null;
+  is_software: number | null;
+  category: string | null;
+  client_score: number | null;
+}
+
+const insertStmt = db.prepare(`
+  INSERT INTO jobs (url, tracking_url, title, description, skills, budget_type, budget, experience, duration, client, filter_name, published, raw)
+  VALUES (@url, @tracking_url, @title, @description, @skills, @budget_type, @budget, @experience, @duration, @client, @filter_name, @published, @raw)
+  ON CONFLICT(url) DO NOTHING
+`);
+
+/** Inserts a job; returns its id if new, or null if it was already stored. */
+export function insertJob(p: VollnaProject, filterName: string | null): number | null {
+  const res = insertStmt.run({
+    url: canonicalJobUrl(p.url),
+    tracking_url: p.url,
+    title: p.title,
+    description: p.description ?? null,
+    skills: JSON.stringify(parseSkills(p.skills)),
+    budget_type: p.budget_type ?? null,
+    budget: p.budget ?? null,
+    experience: p.experience_level ?? null,
+    duration: p.duration ?? null,
+    client: p.client_details ? JSON.stringify(p.client_details) : null,
+    filter_name: filterName,
+    published: p.published ?? null,
+    raw: JSON.stringify(p),
+  });
+  return res.changes ? Number(res.lastInsertRowid) : null;
+}
+
+export function getJob(id: number): JobRow | undefined {
+  return db.prepare("SELECT * FROM jobs WHERE id = ?").get(id) as unknown as JobRow | undefined;
+}
+
+export function pendingJobIds(): number[] {
+  return (db.prepare("SELECT id FROM jobs WHERE status = 'pending' ORDER BY id").all() as unknown as { id: number }[]).map(
+    (r) => r.id,
+  );
+}
+
+export function saveAnalysis(id: number, a: JobAnalysis): void {
+  db.prepare(
+    `UPDATE jobs SET status='analyzed', error=NULL, analysis=?, analyzed_at=datetime('now'),
+       is_software=?, category=?, client_score=?, attempts=attempts+1 WHERE id=?`,
+  ).run(JSON.stringify(a), a.isSoftware, a.category.value, a.clientQuality.percent, id);
+}
+
+export function markFailed(id: number, error: string, final: boolean): void {
+  db.prepare(`UPDATE jobs SET status=?, error=?, attempts=attempts+1 WHERE id=?`).run(
+    final ? "failed" : "pending",
+    error.slice(0, 2000),
+    id,
+  );
+}
+
+export function resetToPending(id: number): void {
+  db.prepare(`UPDATE jobs SET status='pending', error=NULL WHERE id=?`).run(id);
+}
+
+export interface ListOptions {
+  category?: string;
+  q?: string;
+  includeNonSoftware?: boolean;
+  minClient?: number;
+  limit?: number;
+  offset?: number;
+}
+
+export function listJobs(o: ListOptions): { rows: JobRow[]; total: number } {
+  const where: string[] = [];
+  const params: Record<string, string | number> = {};
+  if (!o.includeNonSoftware) {
+    where.push("(status != 'analyzed' OR is_software >= @thr)");
+    params.thr = config.softwareThreshold;
+  }
+  if (o.category) {
+    where.push("category = @category");
+    params.category = o.category;
+  }
+  if (o.minClient != null && !Number.isNaN(o.minClient)) {
+    where.push("client_score >= @minClient");
+    params.minClient = o.minClient;
+  }
+  if (o.q) {
+    where.push("(title LIKE @q OR description LIKE @q OR skills LIKE @q)");
+    params.q = `%${o.q}%`;
+  }
+  const w = where.length ? `WHERE ${where.join(" AND ")}` : "";
+  const total = (db.prepare(`SELECT COUNT(*) AS n FROM jobs ${w}`).get(params) as unknown as { n: number }).n;
+  const rows = db
+    .prepare(`SELECT * FROM jobs ${w} ORDER BY COALESCE(published, received_at) DESC LIMIT @limit OFFSET @offset`)
+    .all({ ...params, limit: o.limit ?? 30, offset: o.offset ?? 0 }) as unknown as JobRow[];
+  return { rows, total };
+}
