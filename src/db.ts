@@ -41,6 +41,60 @@ CREATE INDEX IF NOT EXISTS jobs_status ON jobs(status);
 CREATE INDEX IF NOT EXISTS jobs_received ON jobs(received_at DESC);
 `);
 
+// Added later: when the job was sent to Telegram (so each job is sent once, even after a re-analysis).
+if (!(db.prepare("PRAGMA table_info(jobs)").all() as unknown as { name: string }[]).some((c) => c.name === "notified_at")) {
+  db.exec("ALTER TABLE jobs ADD COLUMN notified_at TEXT");
+}
+
+// Telegram chats subscribed with /start. mode: "all" jobs or only "software" jobs.
+db.exec(`
+CREATE TABLE IF NOT EXISTS telegram_subscribers (
+  chat_id    TEXT PRIMARY KEY,
+  name       TEXT,
+  mode       TEXT NOT NULL DEFAULT 'all',
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+`);
+
+export interface Subscriber {
+  chat_id: string;
+  name: string | null;
+  mode: "all" | "software";
+}
+
+/** Adds or updates a subscriber; returns true if the chat was not subscribed before. */
+export function subscribe(chatId: string, name: string | null, mode: "all" | "software"): boolean {
+  const existed = db.prepare("SELECT 1 FROM telegram_subscribers WHERE chat_id=?").get(chatId);
+  db.prepare(
+    `INSERT INTO telegram_subscribers (chat_id, name, mode) VALUES (?, ?, ?)
+     ON CONFLICT(chat_id) DO UPDATE SET name=excluded.name`,
+  ).run(chatId, name, mode);
+  return !existed;
+}
+
+export function unsubscribe(chatId: string): boolean {
+  return db.prepare("DELETE FROM telegram_subscribers WHERE chat_id=?").run(chatId).changes > 0;
+}
+
+export function setSubscriberMode(chatId: string, mode: "all" | "software"): boolean {
+  return db.prepare("UPDATE telegram_subscribers SET mode=? WHERE chat_id=?").run(mode, chatId).changes > 0;
+}
+
+export function getSubscriber(chatId: string): Subscriber | undefined {
+  return db.prepare("SELECT chat_id, name, mode FROM telegram_subscribers WHERE chat_id=?").get(chatId) as unknown as
+    | Subscriber
+    | undefined;
+}
+
+export function listSubscribers(): Subscriber[] {
+  return db.prepare("SELECT chat_id, name, mode FROM telegram_subscribers").all() as unknown as Subscriber[];
+}
+
+/** Claims a job for notification; true only the first time it is called for that job. */
+export function claimNotification(id: number): boolean {
+  return db.prepare("UPDATE jobs SET notified_at=datetime('now') WHERE id=? AND notified_at IS NULL").run(id).changes > 0;
+}
+
 export interface JobRow {
   id: number;
   url: string;
@@ -65,6 +119,7 @@ export interface JobRow {
   is_software: number | null;
   category: string | null;
   client_score: number | null;
+  notified_at: string | null;
 }
 
 const insertStmt = db.prepare(`

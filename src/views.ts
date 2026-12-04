@@ -23,7 +23,7 @@ const CATEGORY_NAMES: Record<string, string> = {
   not_software: "Not software",
 };
 
-const catName = (c: string | null | undefined) => (c ? (CATEGORY_NAMES[c] ?? c) : "");
+export const catName = (c: string | null | undefined) => (c ? (CATEGORY_NAMES[c] ?? c) : "");
 
 function toMs(iso: string | null): number {
   if (!iso) return NaN;
@@ -269,7 +269,7 @@ function payBadge(c: VollnaClientDetails | null): string {
 }
 
 /** Budget text for the row: "$3,000", "$40–$150/hr", or "" when not disclosed. */
-function formatBudget(r: JobRow, raw: VollnaProject | null): string {
+export function formatBudget(r: JobRow, raw: VollnaProject | null): string {
   const b = raw?.budget_raw;
   const usd = (n: number) => `$${Math.round(n).toLocaleString("en-US")}`;
   const type = (b?.type ?? r.budget_type ?? "").toLowerCase();

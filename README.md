@@ -75,6 +75,46 @@ Open pages update without a reload. The list page subscribes to `/events`:
 
 If you put the app behind nginx, turn off buffering for `/events` (`proxy_buffering off;`). The app also sends `X-Accel-Buffering: no`.
 
+## Telegram notifications
+
+Anyone can open the bot in Telegram and press **Start** to get each new job as soon as Jev has analyzed it, which is usually under a second after Vollna delivers it.
+
+Setup (once):
+1. In Telegram, open **@BotFather**, send `/newbot`, and copy the token it gives you.
+2. Put the token in `.env` as `TELEGRAM_BOT_TOKEN=...` and restart the app.
+3. Share the bot's link (`t.me/<your bot username>`). Each person presses **Start**.
+
+Bot commands:
+
+| Command | What it does |
+|---|---|
+| `/start` | Subscribe to new jobs |
+| `/stop` | Unsubscribe |
+| `/software` | Only jobs Jev classifies as software |
+| `/all` | Every job |
+| `/latest` | The 5 most recent jobs |
+| `/status` | Your current setting and chat id |
+| `/help` | List commands |
+
+The bot also works in groups: add it to a group and send `/start` there.
+
+Each message shows:
+- the title, linked to Upwork, with 🟢 for software, 🔴 for not software, or ⚠️ if the analysis failed
+- budget, duration and experience level
+- client pay score, total spent, hires, hire rate, country and payment verification
+- Jev's software probability, category and red flags
+- skills and the start of the description
+- buttons: **Open on Upwork**, plus **Details** for the board page when `PUBLIC_URL` isn't localhost
+
+Settings:
+- Subscribers are stored in the `telegram_subscribers` table. Anyone who blocks the bot is removed automatically.
+- `TELEGRAM_NOTIFY` (`all` or `software`) is the default for new subscribers; each person can change theirs with `/all` or `/software`.
+- `TELEGRAM_CHAT_IDS` (optional) lists chats that always get jobs, without needing `/start`.
+- Each job is sent once, even if it is re-analyzed. Jobs that arrived before someone subscribed are not sent; `/latest` shows recent ones.
+- Messages are paced to stay inside Telegram's limits (about 1 per second per chat, 30 per second in total).
+
+The bot uses long polling, so it needs no public URL or webhook. Run only one copy of the app per bot token: Telegram allows a single poller, and a second copy logs a warning and pauses its commands.
+
 ## Notes
 
 - Jobs are saved before they are analyzed. Jobs still waiting for analysis are re-queued when the service restarts. Jev errors 429, 529 and 5xx are retried with backoff, up to 5 attempts.

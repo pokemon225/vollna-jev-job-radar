@@ -21,4 +21,12 @@ export const config = {
   softwareThreshold: Number(process.env.SOFTWARE_THRESHOLD ?? 0.5),
   analysisConcurrency: Math.max(1, Number(process.env.ANALYSIS_CONCURRENCY ?? 2)),
   dbPath: process.env.DB_PATH ?? "data/jobs.db",
+  telegram: {
+    // Empty token = Telegram bot disabled.
+    botToken: process.env.TELEGRAM_BOT_TOKEN?.trim() ?? "",
+    // Chats that receive job notifications (comma-separated ids). Send /start to the bot to see yours.
+    chatIds: (process.env.TELEGRAM_CHAT_IDS ?? "").split(",").map((s) => s.trim()).filter(Boolean),
+    // "all" = every job; "software" = only jobs Jev classifies as software.
+    notify: process.env.TELEGRAM_NOTIFY === "software" ? ("software" as const) : ("all" as const),
+  },
 };
