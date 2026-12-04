@@ -55,7 +55,7 @@ async function work(id: number): Promise<void> {
   try {
     const analysis = await analyzeJob(project);
     saveAnalysis(id, analysis);
-    emitJobEvent({ type: "analyzed", id });
+    emitJobEvent({ type: "analyzed", id, software: analysis.isSoftware >= config.softwareThreshold });
     log.info(
       { id, category: analysis.category.value, isSoftware: analysis.isSoftware, usage: analysis.usage },
       "job analyzed",

@@ -76,10 +76,6 @@ export function unsubscribe(chatId: string): boolean {
   return db.prepare("DELETE FROM telegram_subscribers WHERE chat_id=?").run(chatId).changes > 0;
 }
 
-export function setSubscriberMode(chatId: string, mode: "all" | "software"): boolean {
-  return db.prepare("UPDATE telegram_subscribers SET mode=? WHERE chat_id=?").run(mode, chatId).changes > 0;
-}
-
 export function getSubscriber(chatId: string): Subscriber | undefined {
   return db.prepare("SELECT chat_id, name, mode FROM telegram_subscribers WHERE chat_id=?").get(chatId) as unknown as
     | Subscriber

@@ -138,6 +138,7 @@ a.pg:focus-visible{outline:none;background:var(--pg-focus)}
 .job[open] .chev{transform:none}
 .src{width:20px;height:20px;flex:none;border-radius:50%;background:var(--up);color:#fff;font:700 10px/20px system-ui;text-align:center;letter-spacing:-.3px}
 .ttl{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.flag{flex:none;width:16px;height:12px;border-radius:2px;box-shadow:0 0 0 1px rgba(0,0,0,.12);object-fit:cover}.flag.none{box-shadow:none}
 .bud{flex:none;width:130px;text-align:right;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .btn.ghost{background:var(--card);color:var(--ink);border:1px solid var(--line);font:inherit;cursor:pointer}
 .btn.ghost:hover{background:var(--hover);opacity:1}
@@ -386,6 +387,15 @@ ${historyHtml}
 </aside></div>`;
 }
 
+/** Small client-country flag (16x12, sharp on high-DPI screens). Windows can't draw flag emojis, so these are images. */
+function flagImg(c: VollnaClientDetails | null): string {
+  const iso = c?.country?.iso_code2?.toLowerCase();
+  const name = c?.country?.name ?? "";
+  if (!iso || !/^[a-z]{2}$/.test(iso)) return `<span class="flag none" title="Country not shown"></span>`;
+  const where = [name, c?.city].filter(Boolean).join(", ");
+  return `<img class="flag" src="https://flagcdn.com/16x12/${iso}.png" srcset="https://flagcdn.com/32x24/${iso}.png 2x" width="16" height="12" alt="${esc(iso.toUpperCase())}" title="${esc(where || iso.toUpperCase())}" loading="lazy">`;
+}
+
 function renderRow(r: JobRow, q?: string): string {
   const client = parse<VollnaClientDetails>(r.client);
   const raw = parse<VollnaProject>(r.raw);
@@ -398,7 +408,7 @@ function renderRow(r: JobRow, q?: string): string {
 <span class="ttl">${highlight(r.title, q)}</span>
 <span class="bud" title="${budget ? `Budget (${esc(r.budget_type ?? "")})` : "Budget not disclosed"}">${esc(budget)}</span>
 <time ${Number.isNaN(ts) ? "" : `data-ts="${ts}"`} title="${esc(when)}">${esc(ago(when))}</time>
-${payBadge(client)}
+${flagImg(client)}${payBadge(client)}
 <a class="ib" href="${esc(r.url)}" target="_blank" rel="noopener" title="Open on Upwork" data-stop>${ICON_EXTERNAL}</a>
 <button type="button" class="ib" title="Copy title, description and screening questions" data-copy-row="${r.id}">${ICON_COPY}</button>
 <button type="button" class="ib" title="More" data-more>${ICON_MORE}</button>
@@ -571,7 +581,7 @@ ${READ_JS}
   const params = new URLSearchParams(location.search);
   const page = Number(params.get("page") || 1);
   const baseTitle = document.title;
-  const fresh = new Set();
+  const fresh = new Set(), seen = new Set(), arrived = new Set();
   const hidden = new Set(JSON.parse(localStorage.getItem("hiddenJobs") || "[]"));
   let unseen = 0, timer = null, dropped = false;
 
@@ -680,14 +690,24 @@ ${READ_JS}
   const es = new EventSource("/events");
   es.onopen = () => { setLive(true); if (dropped && page === 1) schedule(); dropped = false; };
   es.onerror = () => { setLive(false); dropped = true; };
+  // A job counts as new once Jev has classified it: only software jobs, unless
+  // "show non-software" is on (then every job). Failed analyses count too, since they stay listed.
+  const showAll = params.get("all") === "1";
   es.addEventListener("job", (ev) => {
     const e = JSON.parse(ev.data);
-    if (e.type === "new") {
-      fresh.add(String(e.id));
-      setTimeout(() => fresh.delete(String(e.id)), 60000);
+    const id = String(e.id);
+    if (e.type === "new") arrived.add(id);
+    const counts = e.type === "failed" || (e.type === "analyzed" && (showAll || e.software));
+    // Already counted, or listed before it arrived here (a re-analysis): not new.
+    const isNew = counts && !seen.has(id) && (arrived.has(id) || !box.querySelector('.job[data-id="' + id + '"]'));
+    if (isNew) {
+      seen.add(id);
+      fresh.add(id);
+      setTimeout(() => fresh.delete(id), 60000);
       if (document.hidden) document.title = "(" + ++unseen + ") " + baseTitle;
     }
-    if (page > 1) { if (e.type === "new") newJobsBanner(); } else schedule();
+    if (page > 1) { if (isNew) newJobsBanner(); }
+    else if (e.type !== "new" || showAll) schedule(); // software-only: wait for the verdict before showing the row
   });
   document.addEventListener("visibilitychange", () => { if (!document.hidden) { unseen = 0; document.title = baseTitle; } });
 })();`;

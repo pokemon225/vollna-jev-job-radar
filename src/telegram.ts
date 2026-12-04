@@ -8,7 +8,6 @@ import {
   getSubscriber,
   listJobs,
   listSubscribers,
-  setSubscriberMode,
   subscribe,
   unsubscribe,
   type JobRow,
@@ -198,13 +197,11 @@ async function drain(): Promise<void> {
 
 const isSoftware = (r: JobRow) => r.status !== "analyzed" || (r.is_software ?? 0) >= config.softwareThreshold;
 
-/** Who gets this job: subscribers (by their mode) plus the fixed TELEGRAM_CHAT_IDS. */
+/** Who gets this job: nobody if Jev classified it as not software; otherwise every subscriber
+ *  plus the fixed TELEGRAM_CHAT_IDS. Failed analyses are still sent (they may be software). */
 function recipients(r: JobRow): string[] {
-  const ids = new Set<string>();
-  // "software" mode skips only jobs Jev classified as not software; failed analyses are still sent.
-  for (const s of listSubscribers()) if (s.mode === "all" || isSoftware(r)) ids.add(s.chat_id);
-  if (config.telegram.notify === "all" || isSoftware(r)) for (const id of config.telegram.chatIds) ids.add(id);
-  return [...ids];
+  if (!isSoftware(r)) return [];
+  return [...new Set([...listSubscribers().map((s) => s.chat_id), ...config.telegram.chatIds])];
 }
 
 function notifyJob(id: number): void {
@@ -230,16 +227,12 @@ interface Update {
 const HELP = [
   "<b>Software Jobs Radar</b>: Upwork jobs in real time, analyzed by Jev.",
   "",
-  "/start – get a message for every new job",
+  "/start – get a message for every new software job",
   "/stop – stop the messages",
-  "/software – only jobs Jev classifies as software",
-  "/all – every job",
-  "/latest – the 5 most recent jobs",
-  "/status – your current setting",
+  "/latest – the 5 most recent software jobs",
+  "/status – check your subscription",
   "/help – this message",
 ].join("\n");
-
-const modeText = (mode: "all" | "software") => (mode === "software" ? "only software jobs" : "every new job");
 
 function chatName(c: NonNullable<Update["message"]>["chat"]): string | null {
   return c.title ?? (c.username ? `@${c.username}` : [c.first_name, c.last_name].filter(Boolean).join(" ") || null);
@@ -252,35 +245,26 @@ function handleCommand(m: NonNullable<Update["message"]>): void {
 
   switch (cmd) {
     case "/start": {
-      const isNew = subscribe(chatId, chatName(m.chat), config.telegram.notify);
-      const mode = getSubscriber(chatId)!.mode;
+      const isNew = subscribe(chatId, chatName(m.chat), "software");
       if (isNew) log.info(`telegram: new subscriber ${chatId} (${chatName(m.chat) ?? "?"})`);
       send({
         chatId,
-        text: `${isNew ? "✅ Subscribed!" : "✅ You're already subscribed."} You'll get ${modeText(mode)} here as soon as it's posted.\n\n${HELP}`,
+        text: `${isNew ? "✅ Subscribed!" : "✅ You're already subscribed."} You'll get every new software job here as soon as it's posted.\n\n${HELP}`,
       });
       return;
     }
     case "/stop":
       send({ chatId, text: unsubscribe(chatId) ? "🔕 Stopped. Send /start to subscribe again." : "You weren't subscribed. Send /start to subscribe." });
       return;
-    case "/software":
-    case "/all": {
-      const mode = cmd === "/software" ? "software" : "all";
-      if (!sub) subscribe(chatId, chatName(m.chat), mode);
-      else setSubscriberMode(chatId, mode);
-      send({ chatId, text: `👍 You'll now get ${modeText(mode)}.` });
-      return;
-    }
     case "/status":
     case "/id":
       send({
         chatId,
-        text: `${sub ? `🔔 Subscribed: ${modeText(sub.mode)}.` : "🔕 Not subscribed. Send /start."}\nChat id: <code>${h(chatId)}</code>`,
+        text: `${sub ? "🔔 Subscribed to new software jobs." : "🔕 Not subscribed. Send /start."}\nChat id: <code>${h(chatId)}</code>`,
       });
       return;
     case "/latest": {
-      const { rows } = listJobs({ includeNonSoftware: (sub?.mode ?? config.telegram.notify) === "all", limit: 5 });
+      const { rows } = listJobs({ includeNonSoftware: false, limit: 5 });
       if (!rows.length) return send({ chatId, text: "No jobs yet." });
       for (const r of rows.reverse()) send({ chatId, ...formatJobMessage(r) });
       return;

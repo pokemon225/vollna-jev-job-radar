@@ -26,7 +26,5 @@ export const config = {
     botToken: process.env.TELEGRAM_BOT_TOKEN?.trim() ?? "",
     // Chats that receive job notifications (comma-separated ids). Send /start to the bot to see yours.
     chatIds: (process.env.TELEGRAM_CHAT_IDS ?? "").split(",").map((s) => s.trim()).filter(Boolean),
-    // "all" = every job; "software" = only jobs Jev classifies as software.
-    notify: process.env.TELEGRAM_NOTIFY === "software" ? ("software" as const) : ("all" as const),
   },
 };
