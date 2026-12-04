@@ -67,6 +67,7 @@ export const CATEGORIES: Record<string, string> = {
   data: "Data engineering, analytics, ETL, dashboards, BI, SQL",
   devops_cloud: "DevOps, cloud infrastructure, CI/CD, Docker, Kubernetes, servers",
   automation_scraping: "Scripts, bots, web scraping, workflow automation (Zapier, n8n, Make), integrations",
+  crm: "CRM setup, configuration, customization, automation, integration or migration (Salesforce, HubSpot, GoHighLevel, Zoho, Pipedrive, Dynamics)",
   cms_ecommerce: "WordPress, Shopify, Webflow, Wix or other CMS / e-commerce site work",
   blockchain: "Blockchain, smart contracts, Web3, crypto",
   desktop_embedded: "Desktop apps, games, embedded / firmware, systems programming",
@@ -105,7 +106,7 @@ const QUESTIONS: Record<string, Question> = {
   is_software: {
     type: "noul",
     instructions:
-      "Is this job primarily software development work (writing, fixing, designing or deploying code, apps, websites, scripts, data or ML pipelines, or infrastructure)?",
+      "Is this job primarily software or technical systems work? Count as YES: writing, fixing, designing or deploying code, apps, websites, scripts, data or ML pipelines, or infrastructure; and CRM setup, configuration, customization, automation, integration or migration (e.g. Salesforce, HubSpot, GoHighLevel, Zoho, Pipedrive, Dynamics), including workflows, pipelines, custom fields, API/Zapier integrations. Count as NO: jobs that only use a CRM for data entry, sales, lead generation, calling or admin tasks without building or configuring it.",
   },
   category: {
     type: "choice",

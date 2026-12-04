@@ -22,6 +22,7 @@ function publicJob(r: JobRow) {
     url: r.url,
     title: r.title,
     description: r.description,
+    questions: ((JSON.parse(r.raw) as { questions?: string[] | null }).questions ?? []) as string[],
     skills: JSON.parse(r.skills),
     budget_type: r.budget_type,
     budget: r.budget,
@@ -73,19 +74,22 @@ export function buildServer() {
 
   function listFromQuery(query: unknown) {
     const q = query as Record<string, string | undefined>;
-    const page = Math.max(1, Number(q.page) || 1);
+    let page = Math.max(1, Math.floor(Number(q.page)) || 1);
     const filters = {
       q: q.q?.trim() || undefined,
       category: q.category || undefined,
       all: q.all === "1",
       minClient: q.minClient ? Number(q.minClient) : undefined,
     };
-    const { rows, total } = listJobs({
-      ...filters,
-      includeNonSoftware: filters.all,
-      limit: PAGE_SIZE,
-      offset: (page - 1) * PAGE_SIZE,
-    });
+    const fetchPage = (p: number) =>
+      listJobs({ ...filters, includeNonSoftware: filters.all, limit: PAGE_SIZE, offset: (p - 1) * PAGE_SIZE });
+    let { rows, total } = fetchPage(page);
+    // Past the end (e.g. a filter shrank the results): show the last page instead of an empty one.
+    const lastPage = Math.max(1, Math.ceil(total / PAGE_SIZE));
+    if (page > lastPage) {
+      page = lastPage;
+      ({ rows, total } = fetchPage(page));
+    }
     return { rows, total, f: { ...filters, page, pageSize: PAGE_SIZE } };
   }
 

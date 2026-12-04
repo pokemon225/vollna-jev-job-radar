@@ -14,6 +14,7 @@ const CATEGORY_NAMES: Record<string, string> = {
   data: "Data",
   devops_cloud: "DevOps / Cloud",
   automation_scraping: "Automation / Scraping",
+  crm: "CRM",
   cms_ecommerce: "CMS / E-commerce",
   blockchain: "Blockchain",
   desktop_embedded: "Desktop / Embedded",
@@ -73,8 +74,8 @@ function highlight(text: string, q?: string): string {
 }
 
 const CSS = `
-:root{--bg:#f6f7f9;--card:#fff;--ink:#1a1d23;--muted:#667085;--line:#eaecf0;--hover:#f9fafb;--accent:#2f6fed;--good:#12b76a;--mid:#f79009;--bad:#f04438;--mark:#fdf0b5;--up:#14a800;--nonsw:#fff1f0;--nonsw-hover:#ffe4e1}
-@media (prefers-color-scheme:dark){:root{--bg:#0f1115;--card:#171a21;--ink:#e6e8ec;--muted:#98a2b3;--line:#262b35;--hover:#1d212a;--accent:#6b9bff;--mark:#5c4d12;--nonsw:#3a1d1f;--nonsw-hover:#47232a}}
+:root{--bg:#f6f7f9;--card:#fff;--ink:#1a1d23;--muted:#667085;--line:#eaecf0;--hover:#f9fafb;--accent:#2f6fed;--good:#12b76a;--mid:#f79009;--bad:#f04438;--mark:#fdf0b5;--up:#14a800;--nonsw:#fff1f0;--nonsw-hover:#ffe4e1;--pg-hover:rgba(0,0,0,.04);--pg-press:rgba(0,0,0,.12);--pg-focus:rgba(0,0,0,.12);--pg-on-accent:#fff}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1115;--card:#171a21;--ink:#e6e8ec;--muted:#98a2b3;--line:#262b35;--hover:#1d212a;--accent:#6b9bff;--mark:#5c4d12;--nonsw:#3a1d1f;--nonsw-hover:#47232a;--pg-hover:rgba(255,255,255,.08);--pg-press:rgba(255,255,255,.16);--pg-focus:rgba(255,255,255,.16);--pg-on-accent:rgba(0,0,0,.87)}}
 *{box-sizing:border-box}body{margin:0;font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
 a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}
 mark{background:var(--mark);color:inherit;border-radius:3px;padding:0 2px}
@@ -82,6 +83,7 @@ header{background:var(--card);border-bottom:1px solid var(--line)}
 .wrap{max-width:1100px;margin:0 auto;padding:16px 20px}
 header .wrap{display:flex;align-items:center;justify-content:space-between;gap:12px}
 header h1{font-size:18px;margin:0}header h1 a{color:var(--ink)}
+.brand{display:inline-flex;align-items:center;gap:10px;text-decoration:none!important}.logo{display:block;width:30px;height:30px;flex:none}.logo svg{display:block;width:100%;height:100%}
 .muted{color:var(--muted)}.small{font-size:13px}
 form.filters{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}
 form.filters input,form.filters select,form.filters button{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
@@ -103,7 +105,20 @@ form.filters label{display:flex;align-items:center;gap:6px;font-size:13px;color:
 .grid2{display:grid;grid-template-columns:1fr 320px;gap:16px}@media(max-width:860px){.grid2{grid-template-columns:1fr}}
 table.kv{width:100%;border-collapse:collapse;font-size:14px}table.kv td{padding:5px 0;border-bottom:1px solid var(--line);vertical-align:top}table.kv td:first-child{color:var(--muted);width:48%}
 h3{font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin:0 0 8px}
-.pager{display:flex;justify-content:space-between;margin:16px 0 40px}
+.pager{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin:16px 0 40px}
+/* Pagination styled like MUI <Pagination color="primary" /> (text variant, circular) */
+.pgs{display:flex;align-items:center;flex-wrap:wrap}
+.pg{box-sizing:border-box;min-width:32px;height:32px;margin:0 3px;padding:0 6px;border-radius:16px;display:inline-flex;align-items:center;justify-content:center;
+  font-family:Roboto,"Helvetica Neue",system-ui,-apple-system,"Segoe UI",Arial,sans-serif;font-size:.875rem;font-weight:400;line-height:1.43;letter-spacing:.01071em;
+  color:var(--ink);background:transparent;border:0;user-select:none;-webkit-tap-highlight-color:transparent;
+  transition:background-color 250ms cubic-bezier(.4,0,.2,1),color 250ms cubic-bezier(.4,0,.2,1)}
+a.pg:hover{background:var(--pg-hover);text-decoration:none}
+a.pg:active{background:var(--pg-press)}
+a.pg:focus-visible{outline:none;background:var(--pg-focus)}
+.pg.cur{background:var(--accent);color:var(--pg-on-accent)}
+.pg.off{opacity:.38;pointer-events:none}
+.pg.gap{height:auto;padding:0 6px;border-radius:0;cursor:default}
+.pg svg{width:1.25rem;height:1.25rem;margin:0 -8px;fill:currentColor}
 .btn{display:inline-block;padding:8px 14px;border-radius:8px;background:var(--accent);color:#fff}.btn:hover{text-decoration:none;opacity:.9}
 .live{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
 .live::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--muted)}
@@ -123,10 +138,15 @@ h3{font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mute
 .job[open] .chev{transform:none}
 .src{width:20px;height:20px;flex:none;border-radius:50%;background:var(--up);color:#fff;font:700 10px/20px system-ui;text-align:center;letter-spacing:-.3px}
 .ttl{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bud{flex:none;width:130px;text-align:right;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.btn.ghost{background:var(--card);color:var(--ink);border:1px solid var(--line);font:inherit;cursor:pointer}
+.btn.ghost:hover{background:var(--hover);opacity:1}
+@media(max-width:700px){.bud{width:auto}}
 .job[open] .ttl{white-space:normal;font-weight:600}
 .job time{flex:none;font-size:14px;opacity:.85}
 .badge{flex:none;min-width:22px;height:22px;padding:0 5px;border:1.5px solid currentColor;border-radius:5px;font:600 12px/19px system-ui;text-align:center}
 .badge.good{color:var(--good)}.badge.mid{color:var(--mid)}.badge.bad{color:var(--bad)}.badge.wait{color:var(--muted);border-style:dashed}
+.badge.none{width:22px;padding:0;color:var(--mid);background:color-mix(in srgb,var(--mid) 30%,transparent)}
 .ib{flex:none;width:30px;height:28px;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:7px;background:var(--card);color:var(--ink);cursor:pointer;padding:0}
 .ib:hover{background:var(--hover);text-decoration:none}
 .ib svg{width:15px;height:15px}
@@ -144,6 +164,23 @@ h3{font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mute
 .job.nonsw>summary{background:var(--nonsw)}
 .job.nonsw>summary:hover{background:var(--nonsw-hover)}
 .job.nonsw .src{background:var(--bad)}
+/* Key info strip: budget, duration, total spent, hires, hire rate */
+.keyinfo{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:12px;margin:12px 0 0;overflow:hidden}
+.ki{padding:12px 16px;border-right:1px solid var(--line);min-width:0}.ki:last-child{border-right:0}
+.ki-l{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+.ki-v{font-size:19px;font-weight:700;line-height:1.3;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ki-v.ki-none{color:var(--muted);font-weight:500;font-size:15px;line-height:1.66}
+.ki-s{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:760px){.keyinfo{grid-template-columns:repeat(2,minmax(0,1fr))}.ki{border-bottom:1px solid var(--line)}}
+.page-title{font-size:20px;margin:4px 0 0}
+/* Read / unread */
+.dot{width:8px;height:8px;flex:none;border-radius:50%;background:var(--accent);margin:0 -2px 0 -4px}
+.job.read .dot{background:transparent}
+.job:not(.read) .ttl{font-weight:600}
+.job.read:not([open]) .ttl{color:var(--muted)}
+.listbar{display:flex;justify-content:space-between;align-items:center;margin:0 4px 6px}
+.linkbtn{border:0;background:none;padding:2px 0;font:inherit;font-size:13px;color:var(--accent);cursor:pointer}
+.linkbtn:hover{text-decoration:underline}
 .hires{list-style:none;margin:0;padding:0;font-size:14px}.hires li{padding:6px 0;border-bottom:1px solid var(--line)}.hires li:last-child{border-bottom:0}
 table.kv.wide td:first-child{width:30%}
 .empty{padding:24px;text-align:center;color:var(--muted)}
@@ -151,12 +188,20 @@ table.kv.wide td:first-child{width:30%}
 
 const ICON_CHEVRON = `<svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6l4 4 4-4"/></svg>`;
 const ICON_EXTERNAL = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2.5h4.5V7"/><path d="M13.5 2.5L7.5 8.5"/><path d="M12 9.5v3a1 1 0 0 1-1 1H3.5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h3"/></svg>`;
+// Material "NavigateBefore" / "NavigateNext" icons, as used by MUI Pagination.
+const ICON_PREV = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg>`;
+const ICON_NEXT = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>`;
+const ICON_COPY = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 5.5V3.5a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></svg>`;
 const ICON_MORE = `<svg viewBox="0 0 16 16" fill="currentColor"><circle cx="3.5" cy="8" r="1.3"/><circle cx="8" cy="8" r="1.3"/><circle cx="12.5" cy="8" r="1.3"/></svg>`;
+
+/** Logo: a radar screen (rings + sweep) with a green blip, on a blue rounded square. Also the favicon. */
+const LOGO_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#2f6fed"/><g fill="none" stroke="#fff" stroke-width="1.6" opacity=".55"><circle cx="16" cy="16" r="10.5"/><circle cx="16" cy="16" r="6"/></g><path d="M16 16 L16 5.5 A10.5 10.5 0 0 1 25.1 10.75 Z" fill="#fff" opacity=".35"/><path d="M16 16 L25.1 10.75" stroke="#fff" stroke-width="2" stroke-linecap="round"/><circle cx="16" cy="16" r="1.8" fill="#fff"/><circle cx="20.5" cy="9.5" r="2.3" fill="#3ee07f" stroke="#fff" stroke-width="1"/></svg>`;
+const FAVICON = `data:image/svg+xml,${encodeURIComponent(LOGO_SVG)}`;
 
 function layout(title: string, body: string, script = ""): string {
   return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${esc(title)}</title><style>${CSS}</style></head><body>
-<header><div class="wrap"><h1><a href="/">Software Jobs Radar</a></h1><span class="muted small">Upwork jobs via Vollna, analyzed by Jev &nbsp; <span id="live" class="live" title="Connecting…">Live</span></span></div></header>
+<title>${esc(title)}</title><link rel="icon" type="image/svg+xml" href="${FAVICON}"><style>${CSS}</style></head><body>
+<header><div class="wrap"><h1><a href="/" class="brand"><span class="logo" aria-hidden="true">${LOGO_SVG}</span>Software Jobs Radar</a></h1><span class="muted small">Upwork jobs via Vollna, analyzed by Jev &nbsp; <span id="live" class="live" title="Connecting…">Live</span></span></div></header>
 <main class="wrap">${body}</main>${script ? `<script>${script}</script>` : ""}</body></html>`;
 }
 
@@ -179,15 +224,65 @@ function analysisChips(row: JobRow, a: JobAnalysis | null): string {
   return s;
 }
 
-/** 0–10 fit score from Jev: average of client quality, clarity and budget fit. Red flags cap it at 2. */
-function fitBadge(row: JobRow, a: JobAnalysis | null): string {
-  if (row.status === "pending") return `<span class="badge wait" title="Jev is analyzing this job">…</span>`;
-  if (row.status === "failed" || !a) return `<span class="badge bad" title="Analysis failed">!</span>`;
-  let fit = Math.round((a.clientQuality.percent + a.clarity.percent + a.budgetFit.percent) / 30);
-  if (a.redFlags >= 0.6) fit = Math.min(fit, 2);
-  const cls = fit >= 7 ? "good" : fit >= 4 ? "mid" : "bad";
-  const tip = `Fit ${fit}/10 · client ${a.clientQuality.percent}, clarity ${a.clarity.percent}, budget ${a.budgetFit.percent}${a.redFlags >= 0.6 ? " · possible red flags" : ""} · ${catName(a.category.value)}`;
-  return `<span class="badge ${cls}" title="${esc(tip)}">${fit}</span>`;
+/**
+ * Client payment score (1–10) from the average amount the client paid per hire
+ * (total_spent / total_hires):
+ *   $1,000+       → 8–10  (8: $1k–2.5k, 9: $2.5k–5k, 10: $5k+)
+ *   $500–$999     → 5–7   (split evenly: 5, 6, 7)
+ *   under $500    → 1–4   (1: <$125, 2: <$250, 3: <$375, 4: <$500)
+ * New clients (0 hires and 3 or fewer jobs posted) get no score (null).
+ * Other clients with no spend or no hires get 1.
+ */
+export function clientPayScore(c: VollnaClientDetails | null): { score: number; avg: number } | null {
+  if (!c) return null;
+  const spent = Number(c.total_spent ?? 0);
+  const hires = Number(c.total_hires ?? 0);
+  if (!Number.isFinite(spent) || !Number.isFinite(hires)) return null;
+  if (isNewClient(c)) return null;
+  if (spent <= 0 || hires <= 0) return { score: 1, avg: 0 };
+  const avg = spent / hires;
+  let score: number;
+  if (avg >= 1000) score = avg >= 5000 ? 10 : avg >= 2500 ? 9 : 8;
+  else if (avg >= 500) score = 5 + Math.min(2, Math.floor(((avg - 500) * 3) / 500));
+  else score = 1 + Math.min(3, Math.floor(avg / 125));
+  return { score, avg };
+}
+
+/** 0 hires and at most 3 jobs posted: too little history to score. */
+function isNewClient(c: VollnaClientDetails): boolean {
+  return Number(c.total_hires ?? 0) === 0 && Number(c.jobs_posted ?? 0) <= 3;
+}
+
+function payBadge(c: VollnaClientDetails | null): string {
+  const s = clientPayScore(c);
+  if (!s) {
+    const tip = c && isNewClient(c)
+      ? `New client: 0 hires, ${Number(c.jobs_posted ?? 0)} job${Number(c.jobs_posted ?? 0) === 1 ? "" : "s"} posted. Not scored.`
+      : "No client payment data. Not scored.";
+    return `<span class="badge none" title="${esc(tip)}"></span>`;
+  }
+  const cls = s.score >= 8 ? "good" : s.score >= 5 ? "mid" : "bad";
+  const tip = s.avg
+    ? `Client paid avg ${money(s.avg)} per hire (${money(c!.total_spent)} across ${c!.total_hires} hires)`
+    : "Client has no payment history yet";
+  return `<span class="badge ${cls}" title="${esc(tip)}">${s.score}</span>`;
+}
+
+/** Budget text for the row: "$3,000", "$40–$150/hr", or "" when not disclosed. */
+function formatBudget(r: JobRow, raw: VollnaProject | null): string {
+  const b = raw?.budget_raw;
+  const usd = (n: number) => `$${Math.round(n).toLocaleString("en-US")}`;
+  const type = (b?.type ?? r.budget_type ?? "").toLowerCase();
+  if (type === "no") return "";
+  if (b) {
+    if (type === "fixed" && b.fixedAmount) return usd(b.fixedAmount);
+    if (type === "hourly") {
+      const { hourlyMin: lo, hourlyMax: hi } = b;
+      if (lo && hi && lo !== hi) return `${usd(lo)}–${usd(hi)}/hr`;
+      if (lo || hi) return `${usd((lo || hi)!)}/hr`;
+    }
+  }
+  return r.budget?.trim() ?? "";
 }
 
 function clientRowsOf(c: VollnaClientDetails | null): [string, unknown][] {
@@ -196,9 +291,6 @@ function clientRowsOf(c: VollnaClientDetails | null): [string, unknown][] {
     ["Country", [c.country?.name, c.city].filter(Boolean).join(", ")],
     ["Payment verified", c.payment_method_verified == null ? "" : c.payment_method_verified ? "Yes" : "No"],
     ["Phone verified", c.phone_verified == null ? "" : c.phone_verified ? "Yes" : "No"],
-    ["Total spent", c.total_spent != null ? money(c.total_spent) : ""],
-    ["Hires", c.total_hires],
-    ["Hire rate", c.hire_rate != null ? `${Math.round(c.hire_rate * 100)}%` : ""],
     ["Jobs posted", c.jobs_posted],
     ["Open jobs", c.jobs_open],
     ["Avg hourly paid", c.avg_hourly_rate_paid != null ? `${money(c.avg_hourly_rate_paid)}/hr` : ""],
@@ -216,6 +308,24 @@ const kvTable = (rows: [string, unknown][]) =>
     .filter(([, v]) => v !== "" && v != null)
     .map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`)
     .join("");
+
+/** The five numbers to check first: budget, duration, total spent, hires, hire rate. */
+function keyInfo(r: JobRow, raw: VollnaProject | null, c: VollnaClientDetails | null): string {
+  const usd = (n: number) => `$${Math.round(n).toLocaleString("en-US")}`;
+  const spent = c?.total_spent != null && c.total_spent !== "" ? Number(c.total_spent) : null;
+  const hires = c?.total_hires != null ? Number(c.total_hires) : null;
+  const pay = clientPayScore(c);
+  const tile = (label: string, value: string, sub = "", empty = false) =>
+    `<div class="ki"><div class="ki-l">${label}</div><div class="ki-v${empty ? " ki-none" : ""}">${esc(value)}</div>${sub ? `<div class="ki-s">${esc(sub)}</div>` : ""}</div>`;
+  const budget = formatBudget(r, raw);
+  return `<div class="keyinfo">
+${tile("Budget", budget || "Not disclosed", r.budget_type && r.budget_type !== "no" ? (r.budget_type === "hourly" ? "Hourly" : "Fixed price") : "", !budget)}
+${tile("Duration", r.duration || "—", raw?.engagement ?? "", !r.duration)}
+${tile("Total spent", spent != null && Number.isFinite(spent) ? usd(spent) : "—", pay?.avg ? `avg ${usd(pay.avg)} per hire` : "", spent == null)}
+${tile("Hires", hires != null && Number.isFinite(hires) ? String(hires) : "—", c?.jobs_posted != null ? `${c.jobs_posted} jobs posted` : "", hires == null)}
+${tile("Hire rate", c?.hire_rate != null ? `${Math.round(c.hire_rate * 100)}%` : "—", "", c?.hire_rate == null)}
+</div>`;
+}
 
 /** Full job details: description, skills, analysis, client, hires. Used in the expanded row and on /jobs/:id. */
 export function renderJobDetail(r: JobRow, opts: { showTitle?: boolean } = {}): string {
@@ -245,9 +355,7 @@ export function renderJobDetail(r: JobRow, opts: { showTitle?: boolean } = {}): 
     : "";
 
   const jobTable = kvTable([
-    ["Budget", r.budget || r.budget_type],
     ["Experience", r.experience],
-    ["Duration", r.duration],
     ["Posted", r.published ? `${r.published.slice(0, 16).replace("T", " ")} (${ago(r.published)})` : ""],
     ["Connects", raw?.connects_price],
     ["Vollna filter", r.filter_name],
@@ -264,12 +372,12 @@ export function renderJobDetail(r: JobRow, opts: { showTitle?: boolean } = {}): 
 </table><p class="muted small" style="margin:8px 0 0">Model ${esc(a.model)} · analyzed ${esc(ago(r.analyzed_at))}</p></div>`
     : `<div class="card">${analysisChips(r, null)}</div>`;
 
-  return `<div class="grid2"><div>
-<article class="card">${opts.showTitle ? `<h2>${esc(r.title)}</h2>` : ""}
+  return `${opts.showTitle ? `<h2 class="page-title">${esc(r.title)}</h2>` : ""}${keyInfo(r, raw, c)}<div class="grid2"><div>
+<article class="card">
 <h3>Skills</h3><div class="chips">${skills.length ? skills.map((s) => `<span class="chip">${esc(s)}</span>`).join("") : `<span class="muted small">None listed</span>`}</div>
 <h3 style="margin-top:14px">Description</h3><div class="desc">${esc(r.description)}</div>
 ${questions.length ? `<h3 style="margin-top:16px">Screening questions</h3><ol>${questions.map((q) => `<li>${esc(q)}</li>`).join("")}</ol>` : ""}
-<p style="margin:16px 0 0"><a class="btn" href="${esc(r.url)}" target="_blank" rel="noopener">View job on Upwork ↗</a></p></article>
+<p style="margin:16px 0 0;display:flex;gap:8px;flex-wrap:wrap"><a class="btn" href="${esc(r.url)}" target="_blank" rel="noopener">View job on Upwork ↗</a><button type="button" class="btn ghost" data-copy-desc="${r.id}" title="Copy title, description and screening questions">Copy job</button></p></article>
 ${analysis}
 </div><aside>
 <div class="card"><h3>Job</h3><table class="kv">${jobTable}</table></div>
@@ -279,19 +387,25 @@ ${historyHtml}
 }
 
 function renderRow(r: JobRow, q?: string): string {
-  const a = parse<JobAnalysis>(r.analysis);
+  const client = parse<VollnaClientDetails>(r.client);
+  const raw = parse<VollnaProject>(r.raw);
+  const budget = formatBudget(r, raw);
   const when = r.published ?? r.received_at;
   const ts = toMs(when);
   const nonSoftware = r.status === "analyzed" && r.is_software != null && r.is_software < config.softwareThreshold;
   return `<details class="job${nonSoftware ? " nonsw" : ""}" data-id="${r.id}">
-<summary>${ICON_CHEVRON}<span class="src" title="${esc(r.filter_name ?? "Upwork")}">up</span>
+<summary>${ICON_CHEVRON}<span class="dot" title="Unread"></span><span class="src" title="${esc(r.filter_name ?? "Upwork")}">up</span>
 <span class="ttl">${highlight(r.title, q)}</span>
+<span class="bud" title="${budget ? `Budget (${esc(r.budget_type ?? "")})` : "Budget not disclosed"}">${esc(budget)}</span>
 <time ${Number.isNaN(ts) ? "" : `data-ts="${ts}"`} title="${esc(when)}">${esc(ago(when))}</time>
-${fitBadge(r, a)}
+${payBadge(client)}
 <a class="ib" href="${esc(r.url)}" target="_blank" rel="noopener" title="Open on Upwork" data-stop>${ICON_EXTERNAL}</a>
+<button type="button" class="ib" title="Copy title, description and screening questions" data-copy-row="${r.id}">${ICON_COPY}</button>
 <button type="button" class="ib" title="More" data-more>${ICON_MORE}</button>
 <div class="menu" data-menu>
 <a href="/jobs/${r.id}" target="_blank" data-stop>Open details page</a>
+<button type="button" data-read-toggle="${r.id}">Mark as read</button>
+<button type="button" data-copy-row="${r.id}">Copy title, description &amp; questions</button>
 <button type="button" data-copy="${esc(r.url)}">Copy Upwork link</button>
 <button type="button" data-hide="${r.id}">Hide this job</button>
 </div>
@@ -324,7 +438,8 @@ ${[34, 67].map((v) => `<option value="${v}"${f.minClient === v ? " selected" : "
 /** Rows + pager only; also served at /fragments/list for live refresh. */
 export function renderListBody(rows: JobRow[], total: number, f: ListFilters): string {
   const list = rows.length
-    ? `<div class="jobs">${rows.map((r) => renderRow(r, f.q)).join("")}</div>`
+    ? `<div class="listbar"><span class="muted small" data-unread-count></span><button type="button" class="linkbtn" data-mark-all>Mark page as read</button></div>
+<div class="jobs">${rows.map((r) => renderRow(r, f.q)).join("")}</div>`
     : `<div class="jobs"><div class="empty">No jobs yet. Waiting for Vollna to send some.</div></div>`;
 
   const qs = (page: number) => {
@@ -337,16 +452,121 @@ export function renderListBody(rows: JobRow[], total: number, f: ListFilters): s
     return `/?${p}`;
   };
   const pages = Math.max(1, Math.ceil(total / f.pageSize));
-  const pager = `<div class="pager"><span>${f.page > 1 ? `<a href="${qs(f.page - 1)}">← Newer</a>` : ""}</span>
-<span class="muted small">Page ${f.page} of ${pages} · ${total} jobs</span>
-<span>${f.page < pages ? `<a href="${qs(f.page + 1)}">Older →</a>` : ""}</span></div>`;
+  const cur = Math.min(f.page, pages);
+  const first = total ? (cur - 1) * f.pageSize + 1 : 0;
+  const last = Math.min(total, cur * f.pageSize);
+  const link = (p: number, label: string, cls = "", aria = "") =>
+    `<a class="pg${cls}" href="${qs(p)}"${aria ? ` aria-label="${aria}"` : ""}>${label}</a>`;
+  const disabled = (label: string) => `<span class="pg off" aria-disabled="true">${label}</span>`;
+  const nums = pageWindow(cur, pages)
+    .map((p) =>
+      p === "gap"
+        ? `<span class="pg gap">…</span>`
+        : p === cur
+          ? `<span class="pg cur" aria-current="page">${p}</span>`
+          : link(p, String(p), "", `Page ${p}`),
+    )
+    .join("");
+  const pager = `<nav class="pager" aria-label="Pagination">
+<span class="muted small">${total ? `Showing ${first}–${last} of ${total} jobs` : "0 jobs"}</span>
+${pages > 1 ? `<div class="pgs">${cur > 1 ? link(cur - 1, ICON_PREV, " nav", "Go to previous page") : disabled(ICON_PREV)}${nums}${cur < pages ? link(cur + 1, ICON_NEXT, " nav", "Go to next page") : disabled(ICON_NEXT)}</div>` : ""}
+</nav>`;
 
   return list + pager;
 }
 
+/** Page numbers to show: always first and last, the current page ±1, and "gap" for skipped runs. */
+function pageWindow(cur: number, pages: number): (number | "gap")[] {
+  if (pages <= 7) return Array.from({ length: pages }, (_, i) => i + 1);
+  const set = new Set([1, pages, cur - 1, cur, cur + 1]);
+  if (cur <= 4) [2, 3, 4, 5].forEach((p) => set.add(p)); // near the start: 1 2 3 4 5 … N
+  if (cur >= pages - 3) [pages - 4, pages - 3, pages - 2, pages - 1].forEach((p) => set.add(p)); // near the end
+  const sorted = [...set].filter((p) => p >= 1 && p <= pages).sort((a, b) => a - b);
+  const out: (number | "gap")[] = [];
+  sorted.forEach((p, i) => {
+    if (i && p - sorted[i - 1] > 1) out.push(p - sorted[i - 1] === 2 ? p - 1 : "gap");
+    out.push(p);
+  });
+  return out;
+}
+
+// Clipboard helper shared by both pages. navigator.clipboard needs HTTPS or
+// localhost; fall back to execCommand for plain-http hosts.
+const COPY_JS = `
+  async function copyText(text) {
+    try { await navigator.clipboard.writeText(text); return true; } catch {}
+    const ta = document.createElement("textarea");
+    ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    let ok = false; try { ok = document.execCommand("copy"); } catch {}
+    ta.remove(); return ok;
+  }
+  const CHECK_SVG = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.2 3.2L13 4.8"/></svg>';
+  const CROSS_SVG = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></svg>';
+  // After copying: icon buttons swap to a check (or cross on failure), text buttons show "✓ Copied".
+  function flash(el, ok) {
+    if (!el.dataset.orig) { el.dataset.orig = el.innerHTML; el.dataset.origTitle = el.title; }
+    clearTimeout(el._flashTimer);
+    const isIcon = !!el.querySelector("svg");
+    el.innerHTML = isIcon ? (ok ? CHECK_SVG : CROSS_SVG) : (ok ? "✓ Copied" : "✕ Copy failed");
+    el.title = ok ? "Copied!" : "Copy failed";
+    el.style.color = ok ? "var(--good)" : "var(--bad)";
+    el.style.borderColor = ok ? "var(--good)" : "var(--bad)";
+    el._flashTimer = setTimeout(() => {
+      el.innerHTML = el.dataset.orig; el.title = el.dataset.origTitle;
+      el.style.color = ""; el.style.borderColor = "";
+      delete el.dataset.orig; delete el.dataset.origTitle;
+    }, 1500);
+  }
+  // Text copied by every "Copy" button: title, description and screening questions.
+  function jobText(j) {
+    let s = "Title: " + (j.title || "") + "\\n\\nDescription:\\n" + (j.description || "").trim();
+    if (j.questions && j.questions.length)
+      s += "\\n\\nScreening questions:\\n" + j.questions.map((q, i) => (i + 1) + ". " + q).join("\\n");
+    return s;
+  }
+  async function copyJob(id) {
+    try {
+      const r = await fetch("/api/jobs/" + id, { cache: "no-store" });
+      if (!r.ok) return false;
+      return await copyText(jobText(await r.json()));
+    } catch { return false; }
+  }
+  // "Copy job" button inside the expanded details / job page.
+  document.addEventListener("click", async (e) => {
+    const b = e.target.closest?.("[data-copy-desc]");
+    if (!b) return;
+    e.preventDefault();
+    flash(b, await copyJob(b.dataset.copyDesc));
+  });
+`;
+
+// Read status, stored in this browser's localStorage as a JSON array of job ids under "readJobs".
+// Shared by the list page and the job page; other open tabs are kept in sync via the "storage" event.
+const READ_JS = `
+  const READ_KEY = "readJobs", READ_MAX = 10000;
+  function loadRead() { try { return new Set(JSON.parse(localStorage.getItem(READ_KEY) || "[]").map(String)); } catch { return new Set(); } }
+  let readJobs = loadRead();
+  function saveRead() {
+    let ids = [...readJobs];
+    if (ids.length > READ_MAX) { ids = ids.slice(-READ_MAX); readJobs = new Set(ids); } // keep the most recent
+    try { localStorage.setItem(READ_KEY, JSON.stringify(ids)); } catch {}
+  }
+  function setRead(id, isRead) {
+    id = String(id);
+    if (isRead) { readJobs.delete(id); readJobs.add(id); } else readJobs.delete(id); // re-add = most recent
+    saveRead();
+  }
+  function onReadChange(fn) {
+    window.addEventListener("storage", (e) => { if (e.key === READ_KEY) { readJobs = loadRead(); fn(); } });
+  }
+`;
+
 // List page: expandable rows (details loaded on demand), row menu, relative
 // times, hidden jobs, and live refresh from /events that keeps open rows open.
 const LIST_SCRIPT = `(() => {
+${COPY_JS}
+${READ_JS}
   const box = document.getElementById("jobs"), dot = document.getElementById("live"), banner = document.getElementById("banner");
   const params = new URLSearchParams(location.search);
   const page = Number(params.get("page") || 1);
@@ -354,6 +574,23 @@ const LIST_SCRIPT = `(() => {
   const fresh = new Set();
   const hidden = new Set(JSON.parse(localStorage.getItem("hiddenJobs") || "[]"));
   let unseen = 0, timer = null, dropped = false;
+
+  // Read status (localStorage, see READ_JS): blue dot + bold title until read.
+  function applyRead() {
+    let unread = 0;
+    box.querySelectorAll(".job").forEach((d) => {
+      const isRead = readJobs.has(d.dataset.id);
+      d.classList.toggle("read", isRead);
+      if (!isRead) unread++;
+      const marker = d.querySelector(".dot");
+      if (marker) marker.title = isRead ? "Read" : "Unread";
+      const b = d.querySelector("[data-read-toggle]");
+      if (b) b.textContent = isRead ? "Mark as unread" : "Mark as read";
+    });
+    const c = box.querySelector("[data-unread-count]");
+    if (c) c.textContent = unread ? unread + " unread on this page" : "All read on this page";
+  }
+  onReadChange(applyRead); // another tab marked something
 
   function ago(ms) {
     const m = Math.floor((Date.now() - ms) / 60000);
@@ -380,9 +617,14 @@ const LIST_SCRIPT = `(() => {
   function applyHidden() { hidden.forEach((id) => box.querySelector('.job[data-id="' + id + '"]')?.remove()); }
   function closeMenus(except) { box.querySelectorAll(".menu.show").forEach((m) => { if (m !== except) m.classList.remove("show"); }); }
 
-  box.addEventListener("toggle", (e) => { if (e.target.matches?.(".job") && e.target.open) loadPanel(e.target); }, true);
+  box.addEventListener("toggle", (e) => {
+    if (!e.target.matches?.(".job") || !e.target.open) return;
+    loadPanel(e.target);
+    setRead(e.target.dataset.id, true); applyRead(); // opening a job marks it read
+  }, true);
   box.addEventListener("click", (e) => {
-    const t = e.target.closest("[data-more],[data-copy],[data-hide],[data-stop],[data-menu]");
+    if (e.target.closest("[data-copy-desc]")) return; // handled by COPY_JS
+    const t = e.target.closest("[data-more],[data-copy],[data-copy-row],[data-hide],[data-read-toggle],[data-mark-all],[data-stop],[data-menu]");
     if (!t) { closeMenus(); return; }
     if (t.hasAttribute("data-stop")) { e.stopPropagation(); closeMenus(); return; } // open the link, don't toggle the row
     e.preventDefault(); e.stopPropagation();
@@ -390,7 +632,16 @@ const LIST_SCRIPT = `(() => {
       const menu = t.parentElement.querySelector("[data-menu]");
       closeMenus(menu); menu.classList.toggle("show");
     } else if (t.hasAttribute("data-copy")) {
-      navigator.clipboard?.writeText(t.dataset.copy); t.textContent = "Copied!"; setTimeout(closeMenus, 600);
+      copyText(t.dataset.copy).then((ok) => { flash(t, ok); setTimeout(closeMenus, 700); });
+    } else if (t.hasAttribute("data-copy-row")) {
+      // The row doesn't hold the job text (details load on demand), so copyJob fetches it.
+      copyJob(t.dataset.copyRow).then((ok) => { flash(t, ok); if (t.closest("[data-menu]")) setTimeout(closeMenus, 700); });
+    } else if (t.hasAttribute("data-read-toggle")) {
+      const id = t.dataset.readToggle;
+      setRead(id, !readJobs.has(id)); applyRead(); closeMenus();
+    } else if (t.hasAttribute("data-mark-all")) {
+      box.querySelectorAll(".job").forEach((d) => readJobs.add(d.dataset.id));
+      saveRead(); applyRead();
     } else if (t.hasAttribute("data-hide")) {
       hidden.add(t.dataset.hide); localStorage.setItem("hiddenJobs", JSON.stringify([...hidden])); applyHidden();
     }
@@ -405,6 +656,7 @@ const LIST_SCRIPT = `(() => {
       const open = [...box.querySelectorAll(".job[open]")].map((d) => [d.dataset.id, d.querySelector(".panel").innerHTML]);
       box.innerHTML = await r.text();
       applyHidden();
+      applyRead();
       for (const [id, html] of open) {
         const row = box.querySelector('.job[data-id="' + id + '"]');
         if (!row) continue;
@@ -424,6 +676,7 @@ const LIST_SCRIPT = `(() => {
   }
 
   applyHidden();
+  applyRead();
   const es = new EventSource("/events");
   es.onopen = () => { setLive(true); if (dropped && page === 1) schedule(); dropped = false; };
   es.onerror = () => { setLive(false); dropped = true; };
@@ -441,6 +694,9 @@ const LIST_SCRIPT = `(() => {
 
 // Job page: reload once this job's analysis finishes.
 const jobScript = (id: number, pending: boolean) => `(() => {
+${COPY_JS}
+${READ_JS}
+  setRead(${id}, true); // viewing the job page marks it read
   const dot = document.getElementById("live");
   const es = new EventSource("/events");
   es.onopen = () => { dot.className = "live on"; dot.title = "Live"; };

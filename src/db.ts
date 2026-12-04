@@ -119,7 +119,8 @@ export function markFailed(id: number, error: string, final: boolean): void {
 }
 
 export function resetToPending(id: number): void {
-  db.prepare(`UPDATE jobs SET status='pending', error=NULL WHERE id=?`).run(id);
+  // Fresh retry budget for a manual re-analysis.
+  db.prepare(`UPDATE jobs SET status='pending', error=NULL, attempts=0 WHERE id=?`).run(id);
 }
 
 export interface ListOptions {
