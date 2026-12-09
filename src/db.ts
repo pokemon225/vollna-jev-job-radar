@@ -86,6 +86,69 @@ export function listSubscribers(): Subscriber[] {
   return db.prepare("SELECT chat_id, name, mode FROM telegram_subscribers").all() as unknown as Subscriber[];
 }
 
+// Server heartbeat and outages, so `npm run sync` knows which time span it missed.
+db.exec(`
+CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
+CREATE TABLE IF NOT EXISTS outages (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  started_at TEXT NOT NULL,   -- ISO time of the last heartbeat before the outage
+  ended_at   TEXT NOT NULL,   -- ISO time the server started again
+  synced_at  TEXT             -- set once npm run sync has fetched the jobs from this span
+);
+`);
+
+export function getMeta(key: string): string | null {
+  return (db.prepare("SELECT value FROM meta WHERE key=?").get(key) as unknown as { value: string } | undefined)?.value ?? null;
+}
+
+export function setMeta(key: string, value: string): void {
+  db.prepare("INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").run(key, value);
+}
+
+export interface Outage {
+  id: number;
+  started_at: string;
+  ended_at: string;
+}
+
+export function recordOutage(startedAt: string, endedAt: string): void {
+  db.prepare("INSERT INTO outages (started_at, ended_at) VALUES (?, ?)").run(startedAt, endedAt);
+}
+
+export function unsyncedOutages(): Outage[] {
+  return db.prepare("SELECT id, started_at, ended_at FROM outages WHERE synced_at IS NULL ORDER BY started_at").all() as unknown as Outage[];
+}
+
+export function markOutagesSynced(ids: number[]): void {
+  const stmt = db.prepare("UPDATE outages SET synced_at=? WHERE id=?");
+  const now = new Date().toISOString();
+  for (const id of ids) stmt.run(now, id);
+}
+
+export function hasJobUrl(url: string): boolean {
+  return !!db.prepare("SELECT 1 FROM jobs WHERE url=?").get(canonicalJobUrl(url));
+}
+
+/** Most recent publish (or receive) time among saved jobs, in ms; null if there are none. */
+export function newestJobTime(): number | null {
+  const rows = db.prepare("SELECT published, received_at FROM jobs ORDER BY id DESC LIMIT 500").all() as unknown as {
+    published: string | null;
+    received_at: string;
+  }[];
+  let best: number | null = null;
+  for (const r of rows) {
+    const t = Date.parse(r.published ?? r.received_at.replace(" ", "T") + "Z");
+    if (Number.isFinite(t) && (best == null || t > best)) best = t;
+  }
+  return best;
+}
+
+export function savedFilterNames(): string[] {
+  return (db.prepare("SELECT DISTINCT filter_name FROM jobs WHERE filter_name IS NOT NULL").all() as unknown as { filter_name: string }[]).map(
+    (r) => r.filter_name,
+  );
+}
+
 /** Claims a job for notification; true only the first time it is called for that job. */
 export function claimNotification(id: number): boolean {
   return db.prepare("UPDATE jobs SET notified_at=datetime('now') WHERE id=? AND notified_at IS NULL").run(id).changes > 0;

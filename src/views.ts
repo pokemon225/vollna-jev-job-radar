@@ -138,6 +138,8 @@ a.pg:focus-visible{outline:none;background:var(--pg-focus)}
 .job[open] .chev{transform:none}
 .src{width:20px;height:20px;flex:none;border-radius:50%;background:var(--up);color:#fff;font:700 10px/20px system-ui;text-align:center;letter-spacing:-.3px}
 .ttl{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ent{flex:none;padding:1px 7px;border-radius:999px;background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent);font-size:12px;font-weight:600;white-space:nowrap}
+@media(max-width:700px){.ent{display:none}}
 .flag{flex:none;width:16px;height:12px;border-radius:2px;box-shadow:0 0 0 1px rgba(0,0,0,.12);object-fit:cover}.flag.none{box-shadow:none}
 .bud{flex:none;width:130px;text-align:right;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .btn.ghost{background:var(--card);color:var(--ink);border:1px solid var(--line);font:inherit;cursor:pointer}
@@ -234,7 +236,12 @@ function analysisChips(row: JobRow, a: JobAnalysis | null): string {
  * New clients (0 hires and 3 or fewer jobs posted) get no score (null).
  * Other clients with no spend or no hires get 1.
  */
-export function clientPayScore(c: VollnaClientDetails | null): { score: number; avg: number } | null {
+export function clientPayScore(
+  c: VollnaClientDetails | null,
+  enterprise = false,
+): { score: number; avg: number; enterprise?: boolean } | null {
+  // Upwork Enterprise clients often hide what they paid, so they can't be rated: fixed score 8.
+  if (enterprise) return { score: 8, avg: 0, enterprise: true };
   if (!c) return null;
   const spent = Number(c.total_spent ?? 0);
   const hires = Number(c.total_hires ?? 0);
@@ -249,13 +256,18 @@ export function clientPayScore(c: VollnaClientDetails | null): { score: number; 
   return { score, avg };
 }
 
+/** Upwork Enterprise client: Vollna's is_upwork_enterprise_client flag, or client rank "enterprise". */
+export function isEnterpriseClient(raw: VollnaProject | null, c: VollnaClientDetails | null): boolean {
+  return raw?.is_upwork_enterprise_client === true || c?.rank?.toLowerCase() === "enterprise";
+}
+
 /** 0 hires and at most 3 jobs posted: too little history to score. */
 function isNewClient(c: VollnaClientDetails): boolean {
   return Number(c.total_hires ?? 0) === 0 && Number(c.jobs_posted ?? 0) <= 3;
 }
 
-function payBadge(c: VollnaClientDetails | null): string {
-  const s = clientPayScore(c);
+function payBadge(c: VollnaClientDetails | null, enterprise = false): string {
+  const s = clientPayScore(c, enterprise);
   if (!s) {
     const tip = c && isNewClient(c)
       ? `New client: 0 hires, ${Number(c.jobs_posted ?? 0)} job${Number(c.jobs_posted ?? 0) === 1 ? "" : "s"} posted. Not scored.`
@@ -263,7 +275,9 @@ function payBadge(c: VollnaClientDetails | null): string {
     return `<span class="badge none" title="${esc(tip)}"></span>`;
   }
   const cls = s.score >= 8 ? "good" : s.score >= 5 ? "mid" : "bad";
-  const tip = s.avg
+  const tip = s.enterprise
+    ? "Enterprise Client: Upwork hides what Enterprise clients paid, so they get a fixed score of 8"
+    : s.avg
     ? `Client paid avg ${money(s.avg)} per hire (${money(c!.total_spent)} across ${c!.total_hires} hires)`
     : "Client has no payment history yet";
   return `<span class="badge ${cls}" title="${esc(tip)}">${s.score}</span>`;
@@ -315,14 +329,15 @@ function keyInfo(r: JobRow, raw: VollnaProject | null, c: VollnaClientDetails | 
   const usd = (n: number) => `$${Math.round(n).toLocaleString("en-US")}`;
   const spent = c?.total_spent != null && c.total_spent !== "" ? Number(c.total_spent) : null;
   const hires = c?.total_hires != null ? Number(c.total_hires) : null;
-  const pay = clientPayScore(c);
+  const enterprise = isEnterpriseClient(raw, c);
+  const pay = clientPayScore(c, enterprise);
   const tile = (label: string, value: string, sub = "", empty = false) =>
     `<div class="ki"><div class="ki-l">${label}</div><div class="ki-v${empty ? " ki-none" : ""}">${esc(value)}</div>${sub ? `<div class="ki-s">${esc(sub)}</div>` : ""}</div>`;
   const budget = formatBudget(r, raw);
   return `<div class="keyinfo">
 ${tile("Budget", budget || "Not disclosed", r.budget_type && r.budget_type !== "no" ? (r.budget_type === "hourly" ? "Hourly" : "Fixed price") : "", !budget)}
 ${tile("Duration", r.duration || "—", raw?.engagement ?? "", !r.duration)}
-${tile("Total spent", spent != null && Number.isFinite(spent) ? usd(spent) : "—", pay?.avg ? `avg ${usd(pay.avg)} per hire` : "", spent == null)}
+${tile("Total spent", spent != null && Number.isFinite(spent) ? usd(spent) : enterprise ? "Hidden" : "—", enterprise ? "Enterprise Client" : pay?.avg ? `avg ${usd(pay.avg)} per hire` : "", spent == null)}
 ${tile("Hires", hires != null && Number.isFinite(hires) ? String(hires) : "—", c?.jobs_posted != null ? `${c.jobs_posted} jobs posted` : "", hires == null)}
 ${tile("Hire rate", c?.hire_rate != null ? `${Math.round(c.hire_rate * 100)}%` : "—", "", c?.hire_rate == null)}
 </div>`;
@@ -400,6 +415,7 @@ function renderRow(r: JobRow, q?: string): string {
   const client = parse<VollnaClientDetails>(r.client);
   const raw = parse<VollnaProject>(r.raw);
   const budget = formatBudget(r, raw);
+  const enterprise = isEnterpriseClient(raw, client);
   const when = r.published ?? r.received_at;
   const ts = toMs(when);
   const nonSoftware = r.status === "analyzed" && r.is_software != null && r.is_software < config.softwareThreshold;
@@ -408,7 +424,7 @@ function renderRow(r: JobRow, q?: string): string {
 <span class="ttl">${highlight(r.title, q)}</span>
 <span class="bud" title="${budget ? `Budget (${esc(r.budget_type ?? "")})` : "Budget not disclosed"}">${esc(budget)}</span>
 <time ${Number.isNaN(ts) ? "" : `data-ts="${ts}"`} title="${esc(when)}">${esc(ago(when))}</time>
-${flagImg(client)}${payBadge(client)}
+${enterprise ? `<span class="ent" title="Upwork Enterprise client: amount paid is hidden; scored 8">Enterprise Client</span>` : ""}${flagImg(client)}${payBadge(client, enterprise)}
 <a class="ib" href="${esc(r.url)}" target="_blank" rel="noopener" title="Open on Upwork" data-stop>${ICON_EXTERNAL}</a>
 <button type="button" class="ib" title="Copy title, description and screening questions" data-copy-row="${r.id}">${ICON_COPY}</button>
 <button type="button" class="ib" title="More" data-more>${ICON_MORE}</button>

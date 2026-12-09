@@ -26,6 +26,7 @@ export interface VollnaClientDetails {
 export interface VollnaProject {
   url: string;
   title: string;
+  is_upwork_enterprise_client?: boolean | null; // Upwork Enterprise: spend is often hidden
   description?: string | null;
   skills?: string | null; // comma-separated
   budget_type?: "hourly" | "fixed" | "no" | string | null;
@@ -72,14 +73,21 @@ export interface VollnaWorkHistoryItem {
 export function canonicalJobUrl(url: string): string {
   try {
     const u = new URL(url);
-    if (!/vollna\.com$/i.test(u.hostname)) return url;
+    if (!/vollna\.com$/i.test(u.hostname)) return shortUpworkUrl(url);
     let target = u.searchParams.get("url");
     if (!target) return url;
     for (let i = 0; i < 3 && /%[0-9a-f]{2}/i.test(target); i++) target = decodeURIComponent(target);
-    return new URL(target).toString();
+    return shortUpworkUrl(new URL(target).toString());
   } catch {
     return url;
   }
+}
+
+/** Upwork job URL reduced to https://www.upwork.com/jobs/~ID (drops title slugs and query strings). */
+export function shortUpworkUrl(url: string): string {
+  if (!/upwork\.com/i.test(url)) return url;
+  const m = url.match(/~0[0-9a-z]{8,}/i);
+  return m ? `https://www.upwork.com/jobs/${m[0]}` : url;
 }
 
 export interface VollnaWebhookPayload {

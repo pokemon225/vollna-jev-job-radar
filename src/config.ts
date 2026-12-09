@@ -21,6 +21,13 @@ export const config = {
   softwareThreshold: Number(process.env.SOFTWARE_THRESHOLD ?? 0.5),
   analysisConcurrency: Math.max(1, Number(process.env.ANALYSIS_CONCURRENCY ?? 2)),
   dbPath: process.env.DB_PATH ?? "data/jobs.db",
+  vollna: {
+    // Vollna API token for `npm run sync` (dashboard → profile menu → API Tokens). Optional.
+    apiToken: process.env.VOLLNA_API_TOKEN?.trim() ?? "",
+    apiBase: (process.env.VOLLNA_API_BASE ?? "https://api.vollna.com/v1").replace(/\/$/, ""),
+    // Filters to sync (comma-separated ids). Empty = the filters whose jobs are already in the database.
+    filterIds: (process.env.VOLLNA_FILTER_IDS ?? "").split(",").map((s) => Number(s.trim())).filter((n) => n > 0),
+  },
   telegram: {
     // Empty token = Telegram bot disabled.
     botToken: process.env.TELEGRAM_BOT_TOKEN?.trim() ?? "",

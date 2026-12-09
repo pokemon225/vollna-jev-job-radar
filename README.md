@@ -112,6 +112,28 @@ Settings:
 
 The bot uses long polling, so it needs no public URL or webhook. Run only one copy of the app per bot token: Telegram allows a single poller, and a second copy logs a warning and pauses its commands.
 
+## Catching up after downtime (`npm run sync`)
+
+While the server is down, Vollna can't deliver jobs to it, and it only re-sends some of them afterwards. `npm run sync` fetches the jobs you missed from the Vollna API and adds them to the board.
+
+```
+npm run sync                     # jobs since the last outage (or the newest saved job)
+npm run sync -- --since 6h       # last 6 hours (also 90m, 2d, or an ISO time like 2026-12-09T08:00:00Z)
+npm run sync -- --max 100        # at most 100 jobs per filter
+npm run sync -- --filter 123     # only this Vollna filter id
+```
+
+How it works:
+- The server saves a heartbeat every minute. When it starts after more than 2 minutes without one, it records the outage and logs `server was down from … to …`. The sync starts from the oldest outage it hasn't caught up on yet, and marks it done afterwards.
+- With no outage recorded, it starts from the newest saved job.
+- It syncs the Vollna filters whose jobs are already on the board, or the ids in `VOLLNA_FILTER_IDS` / `--filter`.
+- Jobs already in the database are skipped.
+- If the server is running, the jobs go through its own webhook, so they are analyzed, appear live, and are sent to Telegram like any other job. If it isn't, they are saved as pending and analyzed when the server starts.
+
+Setup: create a token in Vollna (profile menu → **API Tokens**) and put it in `.env` as `VOLLNA_API_TOKEN=...`. API access comes with Vollna's Agency plan, or as an add-on on other plans.
+
+Costs and limits: each job the API returns uses 1 Vollna project credit the first time it is returned in a billing period (the API add-on includes 10,000 a month). Jobs are fetched 20 per request, so a sync may use up to 19 credits on jobs just outside the time range. The API allows 30 requests a minute; the sync waits and retries if it hits that.
+
 ## Notes
 
 - Jobs are saved before they are analyzed. Jobs still waiting for analysis are re-queued when the service restarts. Jev errors 429, 529 and 5xx are retried with backoff, up to 5 attempts.

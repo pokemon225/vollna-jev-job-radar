@@ -12,7 +12,8 @@
     "build": "tsc",
     "start": "node --experimental-sqlite --no-warnings=ExperimentalWarning dist/index.js",
     "typecheck": "tsc --noEmit",
-    "send-sample": "node scripts/send-sample.mjs"
+    "send-sample": "node scripts/send-sample.mjs",
+    "sync": "node --experimental-sqlite --no-warnings=ExperimentalWarning --import tsx src/sync.ts"
   },
   "dependencies": {
     "fastify": "^5.12.8"

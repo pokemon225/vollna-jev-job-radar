@@ -15,7 +15,7 @@ import {
 import { onJobEvent } from "./events.js";
 import type { JobAnalysis } from "./jev.js";
 import type { VollnaClientDetails, VollnaProject } from "./vollna.js";
-import { catName, clientPayScore, formatBudget } from "./views.js";
+import { catName, clientPayScore, formatBudget, isEnterpriseClient } from "./views.js";
 
 type Log = { info: (m: string) => void; warn: (m: string) => void; error: (m: string) => void };
 
@@ -107,11 +107,15 @@ export function formatJobMessage(r: JobRow): { text: string; buttons: { text: st
 
   // Client: pay score, spent, hires, hire rate, location.
   if (c) {
-    const pay = clientPayScore(c);
+    const enterprise = isEnterpriseClient(raw, c);
+    const pay = clientPayScore(c, enterprise);
     const spent = Number(c.total_spent ?? 0);
     const parts = [
+      enterprise ? "🏢 <b>Enterprise Client</b>" : "",
       pay ? `Score <b>${pay.score}/10</b>` : "New client (not scored)",
-      Number.isFinite(spent) && spent > 0 ? `spent ${usd(spent)}${pay?.avg ? ` (avg ${usd(pay.avg)}/hire)` : ""}` : "no spend yet",
+      Number.isFinite(spent) && spent > 0
+        ? `spent ${usd(spent)}${pay?.avg ? ` (avg ${usd(pay.avg)}/hire)` : ""}`
+        : enterprise ? "spend hidden" : "no spend yet",
       c.total_hires != null ? `${c.total_hires} hire${c.total_hires === 1 ? "" : "s"}` : "",
       c.hire_rate != null ? `${pct(c.hire_rate)} hire rate` : "",
       c.country?.name ? `${flag(c.country.iso_code2)} ${h(c.country.name)}`.trim() : "",
