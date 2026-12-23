@@ -1,5 +1,6 @@
 import { config } from "./config.js";
 import { getMeta, recordOutage, setMeta } from "./db.js";
+import { countUsers } from "./auth.js";
 import { requeuePending, setQueueLogger } from "./queue.js";
 import { buildServer } from "./server.js";
 import { startTelegram } from "./telegram.js";
@@ -19,8 +20,13 @@ if (lastBeat && startedAt.getTime() - Date.parse(lastBeat) > 120_000) {
 setMeta("heartbeat", startedAt.toISOString());
 setInterval(() => setMeta("heartbeat", new Date().toISOString()), 60_000).unref();
 
+if (countUsers() === 0) app.log.warn('no accounts yet, so nobody can sign in to the board. Create one with: npm run user -- add <name>');
+
 const stopTelegram = await startTelegram(app.log);
 await app.listen({ port: config.port, host: config.host });
+if (config.boardLocalOnly) {
+  app.log.info(`board: http://localhost:${config.port} (this machine only; other machines can reach only /webhook/vollna and /health)`);
+}
 const n = requeuePending();
 if (n) app.log.info(`re-queued ${n} pending job(s) for analysis`);
 

@@ -21,6 +21,9 @@ export const config = {
   softwareThreshold: Number(process.env.SOFTWARE_THRESHOLD ?? 0.5),
   analysisConcurrency: Math.max(1, Number(process.env.ANALYSIS_CONCURRENCY ?? 2)),
   dbPath: process.env.DB_PATH ?? "data/jobs.db",
+  // true = the board, sign-in page and API answer only on this machine (http://localhost:PORT);
+  // Vollna's webhook and /health stay reachable from outside.
+  boardLocalOnly: /^(1|true|yes|on)$/i.test(process.env.BOARD_LOCAL_ONLY?.trim() ?? ""),
   vollna: {
     // Vollna API token for `npm run sync` (dashboard → profile menu → API Tokens). Optional.
     apiToken: process.env.VOLLNA_API_TOKEN?.trim() ?? "",

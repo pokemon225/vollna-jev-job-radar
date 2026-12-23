@@ -83,6 +83,11 @@ header{background:var(--card);border-bottom:1px solid var(--line)}
 .wrap{max-width:1100px;margin:0 auto;padding:16px 20px}
 header .wrap{display:flex;align-items:center;justify-content:space-between;gap:12px}
 header h1{font-size:18px;margin:0}header h1 a{color:var(--ink)}
+.hdr-r{display:flex;align-items:center;gap:16px;flex-wrap:wrap;justify-content:flex-end}
+.acct{display:inline-flex;align-items:center;gap:10px;padding-left:16px;border-left:1px solid var(--line);font-size:13px}
+.acct-name{display:inline-flex;align-items:center;gap:5px;font-weight:600}.acct-name svg{width:14px;height:14px;color:var(--muted)}
+.acct form{margin:0}
+@media(max-width:700px){.hdr-sub{display:none}.acct{border-left:0;padding-left:0}}
 .brand{display:inline-flex;align-items:center;gap:10px;text-decoration:none!important}.logo{display:block;width:30px;height:30px;flex:none}.logo svg{display:block;width:100%;height:100%}
 .muted{color:var(--muted)}.small{font-size:13px}
 form.filters{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}
@@ -201,12 +206,52 @@ const ICON_MORE = `<svg viewBox="0 0 16 16" fill="currentColor"><circle cx="3.5"
 const LOGO_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#2f6fed"/><g fill="none" stroke="#fff" stroke-width="1.6" opacity=".55"><circle cx="16" cy="16" r="10.5"/><circle cx="16" cy="16" r="6"/></g><path d="M16 16 L16 5.5 A10.5 10.5 0 0 1 25.1 10.75 Z" fill="#fff" opacity=".35"/><path d="M16 16 L25.1 10.75" stroke="#fff" stroke-width="2" stroke-linecap="round"/><circle cx="16" cy="16" r="1.8" fill="#fff"/><circle cx="20.5" cy="9.5" r="2.3" fill="#3ee07f" stroke="#fff" stroke-width="1"/></svg>`;
 const FAVICON = `data:image/svg+xml,${encodeURIComponent(LOGO_SVG)}`;
 
-function layout(title: string, body: string, script = ""): string {
-  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+function layout(title: string, body: string, script = "", user?: string): string {
+  const account = user
+    ? `<span class="acct"><span class="acct-name" title="Signed in as ${esc(user)}">${ICON_USER}${esc(user)}</span><form method="post" action="/logout"><button type="submit" class="linkbtn">Sign out</button></form></span>`
+    : "";
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
 <title>${esc(title)}</title><link rel="icon" type="image/svg+xml" href="${FAVICON}"><style>${CSS}</style></head><body>
-<header><div class="wrap"><h1><a href="/" class="brand"><span class="logo" aria-hidden="true">${LOGO_SVG}</span>Software Jobs Radar</a></h1><span class="muted small">Upwork jobs via Vollna, analyzed by Jev &nbsp; <span id="live" class="live" title="Connecting…">Live</span></span></div></header>
+<header><div class="wrap"><h1><a href="/" class="brand"><span class="logo" aria-hidden="true">${LOGO_SVG}</span>Software Jobs Radar</a></h1><span class="hdr-r"><span class="muted small hdr-sub">Upwork jobs via Vollna, analyzed by Jev &nbsp; <span id="live" class="live" title="Connecting…">Live</span></span>${account}</span></div></header>
 <main class="wrap">${body}</main>${script ? `<script>${script}</script>` : ""}</body></html>`;
 }
+
+const ICON_USER = `<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="8" cy="5.2" r="3"/><path d="M2.2 14.2c.6-3 3-4.6 5.8-4.6s5.2 1.6 5.8 4.6z"/></svg>`;
+
+/** Sign-in page. */
+export function renderLogin(o: { next: string; username?: string; error?: string; noUsers?: boolean }): string {
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>Sign in · Software Jobs Radar</title><link rel="icon" type="image/svg+xml" href="${FAVICON}"><style>${CSS}${LOGIN_CSS}</style></head><body class="login-page">
+<main class="login">
+<div class="login-brand"><span class="logo" aria-hidden="true">${LOGO_SVG}</span><h1>Software Jobs Radar</h1><p class="muted small">Sign in to see the jobs board</p></div>
+<form class="login-card" method="post" action="/login">
+${o.error ? `<div class="login-error" role="alert">${esc(o.error)}</div>` : ""}
+${o.noUsers ? `<div class="login-note">No accounts yet. On the server, run:<br><code>npm run user -- add yourname</code></div>` : ""}
+<input type="hidden" name="next" value="${esc(o.next)}">
+<label>Username<input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required value="${esc(o.username ?? "")}"${o.username ? "" : " autofocus"}></label>
+<label>Password<input name="password" type="password" autocomplete="current-password" required${o.username ? " autofocus" : ""}></label>
+<button type="submit">Sign in</button>
+</form>
+</main></body></html>`;
+}
+
+const LOGIN_CSS = `
+.login-page{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+.login{width:100%;max-width:360px}
+.login-brand{text-align:center;margin-bottom:20px}
+.login-brand .logo{width:52px;height:52px;margin:0 auto 12px}
+.login-brand h1{font-size:22px;margin:0 0 4px}
+.login-brand p{margin:0}
+.login-card{display:flex;flex-direction:column;gap:14px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:24px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.login-card label{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600;color:var(--muted)}
+.login-card input{font:inherit;font-weight:400;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.login-card input:focus{outline:2px solid color-mix(in srgb,var(--accent) 45%,transparent);border-color:var(--accent)}
+.login-card button{font:inherit;font-weight:600;padding:10px;border:0;border-radius:8px;background:var(--accent);color:#fff;cursor:pointer}
+.login-card button:hover{opacity:.92}
+.login-error{padding:10px 12px;border-radius:8px;background:color-mix(in srgb,var(--bad) 12%,transparent);color:var(--bad);font-size:14px}
+.login-note{padding:10px 12px;border-radius:8px;background:color-mix(in srgb,var(--mid) 14%,transparent);font-size:13px;line-height:1.6}
+.login-note code{font-size:12px}
+`;
 
 function scoreColor(p: number) {
   return p >= 67 ? "var(--good)" : p >= 34 ? "var(--mid)" : "var(--bad)";
@@ -442,7 +487,7 @@ ${enterprise ? `<span class="ent" title="Upwork Enterprise client: amount paid i
 
 type ListFilters = { q?: string; category?: string; all?: boolean; minClient?: number; page: number; pageSize: number };
 
-export function renderList(rows: JobRow[], total: number, f: ListFilters): string {
+export function renderList(rows: JobRow[], total: number, f: ListFilters, user?: string): string {
   const options = Object.keys(CATEGORIES)
     .map((k) => `<option value="${k}"${f.category === k ? " selected" : ""}>${esc(catName(k))}</option>`)
     .join("");
@@ -458,6 +503,7 @@ ${[34, 67].map((v) => `<option value="${v}"${f.minClient === v ? " selected" : "
     "Software Jobs Radar",
     `${filters}<div id="banner" class="banner" hidden></div><div id="jobs">${renderListBody(rows, total, f)}</div>`,
     LIST_SCRIPT,
+    user,
   );
 }
 
@@ -598,6 +644,7 @@ ${READ_JS}
   const page = Number(params.get("page") || 1);
   const baseTitle = document.title;
   const fresh = new Set(), seen = new Set(), arrived = new Set();
+  const toLogin = () => { location.href = "/login?next=" + encodeURIComponent(location.pathname + location.search); };
   const hidden = new Set(JSON.parse(localStorage.getItem("hiddenJobs") || "[]"));
   let unseen = 0, timer = null, dropped = false;
 
@@ -636,6 +683,7 @@ ${READ_JS}
     if (!panel.dataset.loaded) panel.innerHTML = '<div class="loading">Loading…</div>';
     try {
       const r = await fetch("/fragments/job/" + row.dataset.id, { cache: "no-store" });
+      if (r.status === 401) return toLogin();
       panel.innerHTML = r.ok ? await r.text() : '<div class="loading">Could not load this job.</div>';
       panel.dataset.loaded = "1";
     } catch { panel.innerHTML = '<div class="loading">Could not load this job.</div>'; }
@@ -678,6 +726,7 @@ ${READ_JS}
   async function refresh() {
     try {
       const r = await fetch("/fragments/list" + location.search, { cache: "no-store" });
+      if (r.status === 401) return toLogin();
       if (!r.ok) return;
       const open = [...box.querySelectorAll(".job[open]")].map((d) => [d.dataset.id, d.querySelector(".panel").innerHTML]);
       box.innerHTML = await r.text();
@@ -705,7 +754,8 @@ ${READ_JS}
   applyRead();
   const es = new EventSource("/events");
   es.onopen = () => { setLive(true); if (dropped && page === 1) schedule(); dropped = false; };
-  es.onerror = () => { setLive(false); dropped = true; };
+  // A closed stream (not a retry) usually means the session ended: refresh() then goes to sign-in.
+  es.onerror = () => { setLive(false); dropped = true; if (es.readyState === 2) refresh(); };
   // A job counts as new once Jev has classified it: only software jobs, unless
   // "show non-software" is on (then every job). Failed analyses count too, since they stay listed.
   const showAll = params.get("all") === "1";
@@ -743,10 +793,11 @@ ${READ_JS}
   });
 })();`;
 
-export function renderJob(r: JobRow): string {
+export function renderJob(r: JobRow, user?: string): string {
   return layout(
     r.title,
     `<p><a href="/">← All jobs</a></p>${renderJobDetail(r, { showTitle: true })}`,
     jobScript(r.id, r.status === "pending"),
+    user,
   );
 }

@@ -10,10 +10,12 @@
   "scripts": {
     "dev": "node --experimental-sqlite --no-warnings=ExperimentalWarning --import tsx --watch src/index.ts",
     "build": "tsc",
+    "prestart": "npm run build",
     "start": "node --experimental-sqlite --no-warnings=ExperimentalWarning dist/index.js",
     "typecheck": "tsc --noEmit",
     "send-sample": "node scripts/send-sample.mjs",
-    "sync": "node --experimental-sqlite --no-warnings=ExperimentalWarning --import tsx src/sync.ts"
+    "sync": "node --experimental-sqlite --no-warnings=ExperimentalWarning --import tsx src/sync.ts",
+    "user": "node --experimental-sqlite --no-warnings=ExperimentalWarning --import tsx src/users.ts"
   },
   "dependencies": {
     "fastify": "^5.12.8"

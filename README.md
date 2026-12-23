@@ -39,6 +39,8 @@ npm run dev             # http://localhost:3077 (PORT in .env)
 npm run send-sample     # posts scripts/sample-payload.json like Vollna would
 ```
 
+`npm run dev` restarts whenever you edit a file. To run the server for real, use `npm start`. It compiles to `dist/` first and then runs the compiled code.
+
 The project uses Node's built-in `node:sqlite`. The npm scripts pass `--experimental-sqlite`, which Node versions before 22.13 need.
 
 ## Connecting Vollna
@@ -102,7 +104,7 @@ Each message shows:
 - client pay score, total spent, hires, hire rate, country and payment verification
 - Jev's software probability, category and red flags
 - skills and the start of the description
-- buttons: **Open on Upwork**, plus **Details** for the board page when `PUBLIC_URL` isn't localhost
+- buttons: **Open on Upwork**, plus **Details** for the board page when `PUBLIC_URL` isn't localhost and `BOARD_LOCAL_ONLY` is off
 
 Settings:
 - Subscribers are stored in the `telegram_subscribers` table. Anyone who blocks the bot is removed automatically.
@@ -111,6 +113,41 @@ Settings:
 - Messages are paced to stay inside Telegram's limits (about 1 per second per chat, 30 per second in total).
 
 The bot uses long polling, so it needs no public URL or webhook. Run only one copy of the app per bot token: Telegram allows a single poller, and a second copy logs a warning and pauses its commands.
+
+## Accounts and sign-in
+
+The board is private: opening it shows a sign-in page, and every page, the live updates and the `/api/jobs` API need a signed-in user. Only these are open:
+- `/login`
+- `/webhook/vollna`, which has its own token
+- `/health`, for uptime monitors
+
+Scripts can still call `/api/...` with `Authorization: Bearer <WEBHOOK_TOKEN>`.
+
+Manage accounts on the server (there's no public sign-up):
+
+```
+npm run user -- add alice                 # asks you to type a password (hidden, twice); press Enter to get a generated one
+npm run user -- add alice 'MyPassword1'   # or give it right away (8+ characters)
+npm run user -- passwd alice              # new password, asked the same way; signs alice out on all devices
+npm run user -- remove alice
+npm run user -- list
+```
+
+Put the password straight after the name. On Windows PowerShell, npm drops a `--password` flag. Typing it at the prompt keeps it out of your shell history.
+
+Details:
+- **Passwords:** stored as salted scrypt hashes.
+- **Sessions:** last 30 days, in an HttpOnly cookie. Only a hash of the session token is stored.
+- **Wrong passwords:** after 5 failed attempts in 15 minutes, that IP and that username are locked for 15 minutes.
+- **Usernames:** not case-sensitive.
+- **HTTPS:** if `PUBLIC_URL` starts with `https://`, or a proxy sends `X-Forwarded-Proto: https`, the cookie is marked `Secure`. Over plain `http://` the password travels unencrypted, so put the site behind HTTPS (e.g. nginx or Caddy with a certificate) once it's on a domain.
+- **Read status** ("I read this job") is still kept per browser, not per account.
+
+### Board on this machine only (`BOARD_LOCAL_ONLY=true`)
+
+With this setting, the board, the sign-in page and the API answer only on the server itself, at `http://localhost:PORT`. Requests from other machines get a plain 404. Only `/webhook/vollna` and `/health` stay reachable from outside, so Vollna keeps delivering jobs and Telegram keeps notifying. The Telegram **Details** button is left out, since its link would only open on the server.
+
+The check uses the connection's own address. A faked `X-Forwarded-For` header doesn't get around it. Open the board as `localhost`, not as the server's public IP: from the server itself, the public IP doesn't count as local.
 
 ## Catching up after downtime (`npm run sync`)
 

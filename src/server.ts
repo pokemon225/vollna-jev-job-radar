@@ -3,9 +3,56 @@ import { timingSafeEqual } from "node:crypto";
 import { config } from "./config.js";
 import { getJob, insertJob, listJobs, resetToPending, type JobRow } from "./db.js";
 import { enqueue, queueSize } from "./queue.js";
-import { renderJob, renderJobDetail, renderList, renderListBody } from "./views.js";
+import { renderJob, renderJobDetail, renderList, renderListBody, renderLogin } from "./views.js";
+import {
+  checkLogin,
+  clearFailures,
+  countUsers,
+  createSession,
+  deleteSession,
+  lockedFor,
+  recordFailure,
+  sessionUser,
+  SESSION_DAYS,
+  type User,
+} from "./auth.js";
 import { emitJobEvent, onJobEvent } from "./events.js";
 import { isValidProject, type VollnaWebhookPayload } from "./vollna.js";
+
+declare module "fastify" {
+  interface FastifyRequest {
+    user: User | null;
+  }
+}
+
+const COOKIE = "radar_sid";
+
+function readCookie(header: string | undefined, name: string): string | undefined {
+  for (const part of (header ?? "").split(";")) {
+    const i = part.indexOf("=");
+    if (i > 0 && part.slice(0, i).trim() === name) return decodeURIComponent(part.slice(i + 1).trim());
+  }
+  return undefined;
+}
+
+/** Only same-site paths, so the login page can't be used to redirect people elsewhere. */
+function safeNext(next: unknown): string {
+  return typeof next === "string" && next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/\\") ? next : "/";
+}
+
+// Reachable without signing in: the login page, Vollna's webhook (has its own token) and the health check.
+const PUBLIC_PATHS = new Set(["/login", "/webhook/vollna", "/health"]);
+
+// With BOARD_LOCAL_ONLY, the only paths other machines can reach.
+const REMOTE_PATHS = new Set(["/webhook/vollna", "/health"]);
+
+/** The connection itself comes from this machine. Uses the socket, never X-Forwarded-For, which anyone can fake. */
+function fromThisMachine(addr: string | undefined): boolean {
+  return !!addr && (addr === "::1" || addr.startsWith("127.") || addr.startsWith("::ffff:127."));
+}
+
+/** Where the board lives: localhost when it's local-only, otherwise PUBLIC_URL. */
+export const boardBase = config.boardLocalOnly ? `http://localhost:${config.port}` : config.publicUrl;
 
 function tokenMatches(header: string | undefined): boolean {
   if (!header) return false;
@@ -33,12 +80,80 @@ function publicJob(r: JobRow) {
     received_at: r.received_at,
     status: r.status,
     analysis: r.analysis ? JSON.parse(r.analysis) : null,
-    page: `${config.publicUrl}/jobs/${r.id}`,
+    page: `${boardBase}/jobs/${r.id}`,
   };
 }
 
 export function buildServer() {
   const app = Fastify({ logger: true, bodyLimit: 10 * 1024 * 1024 });
+
+  // ---- Sign-in -----------------------------------------------------------------
+  app.decorateRequest("user", null);
+  app.addContentTypeParser("application/x-www-form-urlencoded", { parseAs: "string", bodyLimit: 16 * 1024 }, (_req, body, done) => {
+    done(null, Object.fromEntries(new URLSearchParams(body as string)));
+  });
+
+  const secureCookie = (req: { protocol: string; headers: Record<string, unknown> }) =>
+    req.protocol === "https" || req.headers["x-forwarded-proto"] === "https" || config.publicUrl.startsWith("https:");
+
+  app.addHook("onRequest", async (req, reply) => {
+    const path = req.url.split("?")[0];
+    // Other machines get a plain 404, as if there were no board here at all.
+    if (config.boardLocalOnly && !REMOTE_PATHS.has(path) && !fromThisMachine(req.socket.remoteAddress)) {
+      return reply.code(404).type("text/plain").send("Not found");
+    }
+    if (PUBLIC_PATHS.has(path)) return;
+    req.user = sessionUser(readCookie(req.headers.cookie, COOKIE));
+    if (req.user) return;
+    if (path.startsWith("/api/") && tokenMatches(req.headers.authorization)) return; // scripts with the webhook token
+    if (req.method === "GET" && (path === "/" || path.startsWith("/jobs/"))) {
+      return reply.redirect(`/login?next=${encodeURIComponent(req.url)}`, 302);
+    }
+    return reply.code(401).send({ error: "sign-in required" });
+  });
+
+  app.get("/login", async (req, reply) => {
+    const next = safeNext((req.query as Record<string, unknown>).next);
+    if (sessionUser(readCookie(req.headers.cookie, COOKIE))) return reply.redirect(next, 302);
+    reply.type("text/html; charset=utf-8").header("Cache-Control", "no-store");
+    return renderLogin({ next, noUsers: countUsers() === 0 });
+  });
+
+  app.post("/login", async (req, reply) => {
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const username = String(body.username ?? "").trim().slice(0, 64);
+    const password = String(body.password ?? "").slice(0, 256);
+    const next = safeNext(body.next);
+    const page = (error: string, code: number) =>
+      reply
+        .code(code)
+        .type("text/html; charset=utf-8")
+        .header("Cache-Control", "no-store")
+        .send(renderLogin({ next, username, error, noUsers: countUsers() === 0 }));
+
+    const wait = lockedFor(req.ip, username);
+    if (wait) return page(`Too many failed attempts. Try again in ${wait} minute${wait === 1 ? "" : "s"}.`, 429);
+    const user = username && password ? checkLogin(username, password) : null;
+    if (!user) {
+      recordFailure(req.ip, username);
+      req.log.warn({ username, ip: req.ip }, "failed sign-in");
+      return page("Wrong username or password.", 401);
+    }
+    clearFailures(req.ip, username);
+    const token = createSession(user.id);
+    reply.header(
+      "Set-Cookie",
+      `${COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${SESSION_DAYS * 86400}${secureCookie(req) ? "; Secure" : ""}`,
+    );
+    req.log.info({ username: user.username }, "signed in");
+    return reply.redirect(next, 303);
+  });
+
+  app.post("/logout", async (req, reply) => {
+    deleteSession(readCookie(req.headers.cookie, COOKIE));
+    reply.header("Set-Cookie", `${COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secureCookie(req) ? "; Secure" : ""}`);
+    return reply.redirect("/login", 303);
+  });
 
   // ---- Vollna webhook ------------------------------------------------------
   app.post("/webhook/vollna", async (req, reply) => {
@@ -95,8 +210,8 @@ export function buildServer() {
 
   app.get("/", async (req, reply) => {
     const { rows, total, f } = listFromQuery(req.query);
-    reply.type("text/html; charset=utf-8");
-    return renderList(rows, total, f);
+    reply.type("text/html; charset=utf-8").header("Cache-Control", "no-store");
+    return renderList(rows, total, f, req.user?.username);
   });
 
   // Just the job list (cards + pager), re-fetched by the page on live updates.
@@ -136,8 +251,8 @@ export function buildServer() {
   app.get("/jobs/:id", async (req, reply) => {
     const job = getJob(Number((req.params as { id: string }).id));
     if (!job) return reply.code(404).type("text/plain").send("Job not found");
-    reply.type("text/html; charset=utf-8");
-    return renderJob(job);
+    reply.type("text/html; charset=utf-8").header("Cache-Control", "no-store");
+    return renderJob(job, req.user?.username);
   });
 
   // ---- JSON API --------------------------------------------------------------

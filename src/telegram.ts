@@ -72,8 +72,10 @@ function flag(iso?: string | null): string {
   return String.fromCodePoint(...[...iso.toUpperCase()].map((ch) => 0x1f1e6 + ch.charCodeAt(0) - 65));
 }
 
-/** Telegram rejects button URLs that point at localhost, so the board link is only added for a real domain. */
+/** Telegram rejects button URLs that point at localhost, so the board link is only added for a real domain,
+ *  and not at all when the board is local-only (the link wouldn't open anywhere but on the server). */
 function boardUrl(id: number): string | null {
+  if (config.boardLocalOnly) return null;
   try {
     const u = new URL(`${config.publicUrl}/jobs/${id}`);
     if (/^(localhost|127\.|0\.0\.0\.0|\[::1\])/.test(u.hostname)) return null;
