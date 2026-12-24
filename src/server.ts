@@ -149,11 +149,7 @@ export function buildServer() {
     // One session per account: the first one stays until it signs out or expires.
     if (hasActiveSession(user.id)) {
       req.log.warn({ username: user.username, ip: req.ip }, "sign-in refused: account already signed in elsewhere");
-      return page(
-        `This account is already signed in on another device or browser. Sign out there first. ` +
-          `If that isn't possible, run this on the server: npm run user -- signout ${user.username}`,
-        409,
-      );
+      return page("This account is already signed in on another device or browser.", 409);
     }
     // Another account signed in in this browser is signed out, so its session isn't left behind blocking it.
     deleteSession(current);
