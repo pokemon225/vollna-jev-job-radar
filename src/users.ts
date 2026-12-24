@@ -4,6 +4,8 @@
 //                                           (hidden, twice), or press Enter to get a generated one
 //   npm run user -- add <name> <password>   ...or give the password right away (8+ characters)
 //   npm run user -- passwd <name> [<password>]   new password (signs that user out everywhere)
+//   npm run user -- signout <name>          end the account's session, so it can sign in again
+//                                           (one session per account: a lost cookie would block it)
 //   npm run user -- remove <name>           delete an account
 //   npm run user -- list                    show all accounts
 //
@@ -11,7 +13,7 @@
 // so the plain form after the name is the one that works everywhere.
 import { randomBytes } from "node:crypto";
 import { createInterface } from "node:readline";
-import { countUsers, createUser, deleteUser, listUsers, MIN_PASSWORD, setPassword, USERNAME_RE, userExists } from "./auth.js";
+import { countUsers, createUser, deleteUser, endSessions, listUsers, MIN_PASSWORD, setPassword, USERNAME_RE, userExists } from "./auth.js";
 
 const args = process.argv.slice(2);
 let flagPassword: string | undefined;
@@ -120,6 +122,7 @@ function usage(): never {
       "Usage:",
       "  npm run user -- add <name> [<password>]      (no password: you are asked to type one)",
       "  npm run user -- passwd <name> [<password>]",
+      "  npm run user -- signout <name>               (end its session, so it can sign in again)",
       "  npm run user -- remove <name>",
       "  npm run user -- list",
     ].join("\n"),
@@ -149,6 +152,13 @@ async function main(): Promise<void> {
       if (generated) console.log(`New password: ${password}`);
       break;
     }
+    case "signout": {
+      if (!name) usage();
+      const n = endSessions(name);
+      if (n === null) throw new Error(`No user "${name}".`);
+      console.log(n ? `Signed "${name}" out. They can sign in again on any device.` : `"${name}" wasn't signed in anywhere.`);
+      break;
+    }
     case "remove": {
       if (!name) usage();
       if (!deleteUser(name)) throw new Error(`No user "${name}".`);
@@ -158,7 +168,10 @@ async function main(): Promise<void> {
     case "list": {
       const users = listUsers();
       if (!users.length) console.log("No accounts yet. Create one with: npm run user -- add <name>");
-      for (const u of users) console.log(`${u.username.padEnd(24)} created ${u.created_at}  last sign-in ${u.last_login_at ?? "never"}`);
+      for (const u of users) {
+        const now = u.signed_in_since ? `signed in since ${u.signed_in_since}` : "not signed in";
+        console.log(`${u.username.padEnd(24)} ${now.padEnd(36)} created ${u.created_at}  last sign-in ${u.last_login_at ?? "never"}`);
+      }
       break;
     }
     default:

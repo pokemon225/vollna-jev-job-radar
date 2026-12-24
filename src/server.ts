@@ -10,6 +10,7 @@ import {
   countUsers,
   createSession,
   deleteSession,
+  hasActiveSession,
   lockedFor,
   recordFailure,
   sessionUser,
@@ -95,6 +96,8 @@ export function buildServer() {
 
   const secureCookie = (req: { protocol: string; headers: Record<string, unknown> }) =>
     req.protocol === "https" || req.headers["x-forwarded-proto"] === "https" || config.publicUrl.startsWith("https:");
+  const clearCookie = (req: { protocol: string; headers: Record<string, unknown> }) =>
+    `${COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secureCookie(req) ? "; Secure" : ""}`;
 
   app.addHook("onRequest", async (req, reply) => {
     const path = req.url.split("?")[0];
@@ -140,6 +143,20 @@ export function buildServer() {
       return page("Wrong username or password.", 401);
     }
     clearFailures(req.ip, username);
+    const current = readCookie(req.headers.cookie, COOKIE);
+    // This browser already holds this account's session (e.g. a second tab on the sign-in page): nothing to do.
+    if (sessionUser(current)?.id === user.id) return reply.redirect(next, 303);
+    // One session per account: the first one stays until it signs out or expires.
+    if (hasActiveSession(user.id)) {
+      req.log.warn({ username: user.username, ip: req.ip }, "sign-in refused: account already signed in elsewhere");
+      return page(
+        `This account is already signed in on another device or browser. Sign out there first. ` +
+          `If that isn't possible, run this on the server: npm run user -- signout ${user.username}`,
+        409,
+      );
+    }
+    // Another account signed in in this browser is signed out, so its session isn't left behind blocking it.
+    deleteSession(current);
     const token = createSession(user.id);
     reply.header(
       "Set-Cookie",
@@ -151,7 +168,7 @@ export function buildServer() {
 
   app.post("/logout", async (req, reply) => {
     deleteSession(readCookie(req.headers.cookie, COOKIE));
-    reply.header("Set-Cookie", `${COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secureCookie(req) ? "; Secure" : ""}`);
+    reply.header("Set-Cookie", clearCookie(req));
     return reply.redirect("/login", 303);
   });
 
@@ -240,12 +257,26 @@ export function buildServer() {
       "X-Accel-Buffering": "no", // disable proxy buffering (nginx)
     });
     res.write("retry: 3000\n\n");
-    const off = onJobEvent((e) => res.write(`event: job\ndata: ${JSON.stringify(e)}\n\n`));
-    const ping = setInterval(() => res.write(": ping\n\n"), 25_000);
-    req.raw.on("close", () => {
+    const send = (s: string) => {
+      if (!res.writableEnded) res.write(s); // writing after end() would raise an unhandled error
+    };
+    const off = onJobEvent((e) => send(`event: job\ndata: ${JSON.stringify(e)}\n\n`));
+    const token = readCookie(req.headers.cookie, COOKIE);
+    const cleanup = () => {
       clearInterval(ping);
       off();
-    });
+    };
+    const ping = setInterval(() => {
+      // Session ended (npm run user -- signout/passwd, or expired): close the stream. The browser's
+      // reconnect then fails without a session, and the page goes to sign-in.
+      if (!sessionUser(token)) {
+        cleanup();
+        res.end();
+        return;
+      }
+      send(": ping\n\n");
+    }, 25_000);
+    res.on("close", cleanup);
   });
 
   app.get("/jobs/:id", async (req, reply) => {

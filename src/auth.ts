@@ -21,6 +21,17 @@ CREATE TABLE IF NOT EXISTS sessions (
 CREATE INDEX IF NOT EXISTS sessions_user ON sessions(user_id);
 `);
 
+// One session per account: while an account is signed in somewhere, signing in anywhere else is refused.
+// A version from 23 Dec 2026 replaced the old session instead and kept ended ones in an ended_reason column.
+const sessionCols = (db.prepare("PRAGMA table_info(sessions)").all() as unknown as { name: string }[]).map((c) => c.name);
+if (sessionCols.includes("ended_reason")) {
+  db.exec("DELETE FROM sessions WHERE ended_reason IS NOT NULL");
+  db.exec("ALTER TABLE sessions DROP COLUMN ended_reason");
+}
+// Accounts that have several sessions from before this rule keep only their first.
+db.prepare("DELETE FROM sessions WHERE expires_at <= ?").run(new Date().toISOString());
+db.exec("DELETE FROM sessions WHERE rowid NOT IN (SELECT MIN(rowid) FROM sessions GROUP BY user_id)");
+
 export const SESSION_DAYS = 30;
 export const USERNAME_RE = /^[A-Za-z0-9._-]{3,32}$/;
 export const MIN_PASSWORD = 8;
@@ -57,11 +68,18 @@ export function countUsers(): number {
   return (db.prepare("SELECT COUNT(*) AS n FROM users").get() as unknown as { n: number }).n;
 }
 
-export function listUsers(): { username: string; created_at: string; last_login_at: string | null }[] {
-  return db.prepare("SELECT username, created_at, last_login_at FROM users ORDER BY username").all() as unknown as {
+export function listUsers(): { username: string; created_at: string; last_login_at: string | null; signed_in_since: string | null }[] {
+  return db
+    .prepare(
+      `SELECT username, created_at, last_login_at,
+              (SELECT MIN(s.created_at) FROM sessions s WHERE s.user_id = u.id AND s.expires_at > ?) AS signed_in_since
+       FROM users u ORDER BY username`,
+    )
+    .all(new Date().toISOString()) as unknown as {
     username: string;
     created_at: string;
     last_login_at: string | null;
+    signed_in_since: string | null;
   }[];
 }
 
@@ -106,6 +124,18 @@ export function checkLogin(username: string, password: string): User | null {
 // ---------- sessions ----------
 
 const tokenHash = (token: string) => createHash("sha256").update(token).digest("hex");
+
+/** The account is signed in somewhere (one session per account, so a new sign-in must wait). */
+export function hasActiveSession(userId: number): boolean {
+  return !!db.prepare("SELECT 1 FROM sessions WHERE user_id = ? AND expires_at > ?").get(userId, new Date().toISOString());
+}
+
+/** Ends the account's session wherever it is. Returns how many were ended, or null if there's no such user. */
+export function endSessions(username: string): number | null {
+  const u = db.prepare("SELECT id FROM users WHERE username=?").get(username) as unknown as { id: number } | undefined;
+  if (!u) return null;
+  return Number(db.prepare("DELETE FROM sessions WHERE user_id=? AND expires_at > ?").run(u.id, new Date().toISOString()).changes);
+}
 
 export function createSession(userId: number): string {
   const token = randomBytes(32).toString("base64url");

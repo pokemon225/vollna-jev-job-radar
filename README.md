@@ -129,6 +129,7 @@ Manage accounts on the server (there's no public sign-up):
 npm run user -- add alice                 # asks you to type a password (hidden, twice); press Enter to get a generated one
 npm run user -- add alice 'MyPassword1'   # or give it right away (8+ characters)
 npm run user -- passwd alice              # new password, asked the same way; signs alice out on all devices
+npm run user -- signout alice             # end alice's session, so the account can sign in again on another device
 npm run user -- remove alice
 npm run user -- list
 ```
@@ -138,6 +139,7 @@ Put the password straight after the name. On Windows PowerShell, npm drops a `--
 Details:
 - **Passwords:** stored as salted scrypt hashes.
 - **Sessions:** last 30 days, in an HttpOnly cookie. Only a hash of the session token is stored.
+- **One session per account:** while an account is signed in on one device or browser, signing in anywhere else is refused until it signs out there (or the session expires). Tabs in the same browser share one session. If the cookie is lost without signing out (cleared browsing data, a private window), end the session on the server with `npm run user -- signout <name>`. `npm run user -- list` shows who is signed in.
 - **Wrong passwords:** after 5 failed attempts in 15 minutes, that IP and that username are locked for 15 minutes.
 - **Usernames:** not case-sensitive.
 - **HTTPS:** if `PUBLIC_URL` starts with `https://`, or a proxy sends `X-Forwarded-Proto: https`, the cookie is marked `Secure`. Over plain `http://` the password travels unencrypted, so put the site behind HTTPS (e.g. nginx or Caddy with a certificate) once it's on a domain.

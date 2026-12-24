@@ -786,7 +786,8 @@ ${READ_JS}
   const dot = document.getElementById("live");
   const es = new EventSource("/events");
   es.onopen = () => { dot.className = "live on"; dot.title = "Live"; };
-  es.onerror = () => { dot.className = "live off"; dot.title = "Reconnecting…"; };
+  // A closed stream (not a retry) usually means the session ended: reloading leads to sign-in.
+  es.onerror = () => { dot.className = "live off"; dot.title = "Reconnecting…"; if (es.readyState === 2) location.reload(); };
   es.addEventListener("job", (ev) => {
     const e = JSON.parse(ev.data);
     if (${pending} && e.id === ${id} && e.type !== "new") location.reload();
